@@ -779,3 +779,31 @@ same thing, and its PR #24 merged after PR #23. Nothing was lost and nothing was
 - **Live verification (2026-11-22, after the build):**
   - [`/reviews.html?date=2026-08-28`](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-28) → README-format prefixed counter lines on every challenge row (`BAL: 0 manager challenges left now (1 used)`, `TOR: 1 manager challenge left now (1 used)`, …), both-teams summaries (`Challenges left: PIT 1 MGR · 2 ABS — STL 1 MGR · 2 ABS` / `SD 1 MGR · 1 ABS — TB 1 MGR · 1 ABS`), honest `— (not observed before ruling)` markings (no inferred Before scores), and **entry-scoped irregularity notes** (`Before-review score was not observed for 824960:47:p:MF …` on its own row only) — the pre-fix misattribution (same first note repeated on every row) is gone.
   - [`/flagged.html`](https://snapquast73-boop.github.io/LIVPBP/flagged.html) → sections 1–**14** live: §13 (`af75fbfd` AF-1…AF-7) + §14 (`6e2a58d9` R2-1…R2-11), every row carrying its official/first-party source link and unverifiable wording marked unverified.
+
+---
+
+## Preserved parallel-session board — `arena/fc4055dd-pbp2` (verbatim, merged 2026-12-07)
+
+> This board was on `main` (PR #1, merge commit `b40adc1`) when session `arena-409ace60`
+> merged `main` into `arena/409ace60-pbp2` (PR #2) to resolve the add/add conflict between
+> the two parallel copies. Both sessions copied the same LIVPBP source (`5c02527`); the
+> trees differ only in the 9 `/PBP2/` path-adaptation files, resolved in favour of the
+> adapted versions (the verbatim copy's app code is byte-identical in both). This board is
+> preserved verbatim below so no session work is discarded.
+
+# Coordination
+
+| Task | Status | Owner session | File scope |
+|---|---|---|---|
+| Copy and validate LIVPBP site for upcoming game days | done | arena/fc4055dd-pbp2 | site files, tests, docs, workflows; COORDINATION.md |
+
+## Log
+- 2026-12-07 — Claimed the initial repository-copy task on branch `arena/fc4055dd-pbp2`. Source repository: https://github.com/snapquast73-boop/LIVPBP (requested reference: https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26). No other tasks were listed because this board did not exist at start.
+
+## Copy task completion — `arena/fc4055dd-pbp2` (2026-12-07)
+
+- **Copied baseline:** source repo [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP), HEAD `5c02527d3c7a56ea66c698cfabff80a407b6dfd3`, into PBP2. Copied the live site, JS/CSS, server, workflows, fixtures, tests, audit records, and verification docs; the source repository's coordination/history is retained below this entry. Git metadata was not copied.
+- **Relevant operational pages:** [Replay Feed for 2026-08-26](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26), [Flagged for Review](https://snapquast73-boop.github.io/LIVPBP/flagged.html), and [official MLB StatsAPI](https://statsapi.mlb.com/api/v1).
+- **Verification performed:** `npm install --no-save jsdom`; `npm test` (64 passed, 0 failed); `node tests/run-all.mjs` (47 jsdom render checks plus syntax, local link, and contract checks all passed); `node tools/restoration-check.mjs` (all checks passed, including local server endpoints and prevention of `.git` exposure). Deterministic fixture content and field sources are documented in [`docs/verification-report.md`](docs/verification-report.md) and [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md).
+- **Irregularities:** this was an incomplete blank PBP2 shell, so the full source project replaced the placeholder README. MLB API behavior is inherently live and can change; the project's `flagged.html` publishes items needing review instead of fabricating values. First `npm test` attempt failed because jsdom was not installed; after following the documented install command, the full suite passed. `npm ci` in this environment did not make jsdom importable, so use the documented `npm install --no-save jsdom` for local tests.
+- **Publication:** copied project is ready for pull request and Pages integration. No other session claims were present in the PBP2 board at claim time.
