@@ -140,6 +140,36 @@ This is a schedule/date compatibility check, not a guarantee of future API avail
 
 ---
 
+---
+
+## Integration verification — session `6c42629e` (2026-12-07)
+
+This session (`arena/6c42629e-pbp2`) was tasked with the same copy+deploy. On branching,
+`main` was an empty shell, but by commit time parallel sessions had already merged the full
+copy (`arena/fc4055dd-pbp2` PR #1, `arena/409ace60-pbp2` PR #2/#3, `arena/4a6cd680-pbp2` PR #5).
+Per the coordination brief ("avoid conflicts and duplicate work"), this session did **not** merge
+a redundant copy. It performed an independent re-verification of the already-merged tree and
+records it here for traceability.
+
+| Check | Result | How |
+|---|---|---|
+| `node tests/link-check.mjs` | OK (42 local references) | worktree at `origin/main` |
+| `node tools/restoration-check.mjs` | ALL CHECKS PASSED | worktree at `origin/main` |
+| `npm test` (`tools/smoke-test.mjs`, jsdom) | 64 passed, 0 failed | worktree at `origin/main` |
+| GitHub Pages build of `main` | `built` | `gh api repos/snapquast73-boop/PBP2/pages/builds` |
+
+**Conclusion:** https://snapquast73-boop.github.io/PBP2/ is a faithful, path-adapted (`/PBP2/`)
+copy of the reference and is live. Fully client-side (fetches the public MLB StatsAPI in the
+browser), so it works for any date with games, identical to the reference, with no build step.
+
+**Sources used:** upstream `snapquast73-boop/LIVPBP` (cloned); official https://statsapi.mlb.com;
+PBP2 Pages config via `gh api`.
+
+**Flagged irregularities (none block the merge):** none new — byte-identical copy + `/PBP2/`
+adaptations already recorded. Upstream `flagged.html`/`docs/*`/`audit/*` LIVPBP links kept as
+provenance. As of 2026-12-07 MLB is out of season, so the live site shows the handled offseason
+empty state (verified by smoke tests `[8]`/`[9]`) — expected, not a defect.
+
 ## Preserved LIVPBP board (verbatim, for provenance — do not edit)
 
 Repo: `snapquast73-boop/LIVPBP` · Site: https://snapquast73-boop.github.io/LIVPBP/
