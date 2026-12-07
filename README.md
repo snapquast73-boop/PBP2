@@ -1,4 +1,18 @@
-# ⚾ MLB Live PBP — Live MLB Scoreboard & Play-by-Play
+# ⚾ MLB Live PBP (`PBP2`) — Live MLB Scoreboard & Play-by-Play
+
+> ### 📋 **COPY & BASELINE NOTE (2026-12-07)** 📋
+> This repository (`snapquast73-boop/PBP2`) is a verified copy of
+> [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP) at commit
+> [`5c02527d`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3)
+> (the published revision behind
+> [`snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26`](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26),
+> Pages build `1391550299`), intended as an independent working baseline for future iterations and
+> upcoming MLB game days (2027 Spring Training begins `2027-02-19` per the official MLB schedule).
+> - Live site: **[snapquast73-boop.github.io/PBP2](https://snapquast73-boop.github.io/PBP2/)**
+>   (Replay Feed example: [`reviews.html?date=2026-08-26`](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26))
+> - Flagged items & line-by-line verification: **[⚑ Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html)** (§15 covers the `PBP2` copy audit `PBP2-001`…`PBP2-013`)
+> - Upstream `LIVPBP` task board archived verbatim at [`docs/livpbp-coordination-archive.md`](docs/livpbp-coordination-archive.md); active `PBP2` task board is [`COORDINATION.md`](COORDINATION.md).
+> - Note: the upstream `v1.0.0-stable-checkpoint` git tag lives on `snapquast73-boop/LIVPBP` (`5a06fef`), not in this repository (see `flagged.html` `PBP2-011`).
 
 > ### ♻️ **RESTORATION NOTE (2026-11-20)** ♻️
 > This repository was uploaded incomplete: the three HTML pages referenced a stylesheet and nine
@@ -12,7 +26,7 @@
 > `node tests/jsdom-render-test.mjs` (field map: `docs/statsapi-field-map.md`). Known deviations from this README's description of the
 > original (refresh cadence, the reduced hit-forecast drivers, the simplified review score tracker,
 > and every unverified item) are published on the
-> **[⚑ Flagged for Review](https://snapquast73-boop.github.io/LIVPBP/flagged.html)** page, with source
+> **[⚑ Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html)** page, with source
 > links. The text below is the original project documentation, unchanged apart from this note, the
 > demo link, the file-tree entries that now exist, and the test commands in "Run it locally".
 
@@ -164,10 +178,10 @@ mlb.com uses, re-implemented from scratch in vanilla HTML/CSS/JS.
 - No build step, no frameworks, no API keys — it runs on **GitHub Pages** (or any static
   host, or even `file://`).
 
-> **Live demo:** [snapquast73-boop.github.io/LIVPBP](https://snapquast73-boop.github.io/LIVPBP/)
-> (Restored 2026-11-20: the original author's repo linked here previously is
-> no longer on GitHub — see `flagged.html` items F-002/F-008 and
-> `COORDINATION.md` for the restoration log and flagged irregularities.)
+> **Live demo:** [snapquast73-boop.github.io/PBP2](https://snapquast73-boop.github.io/PBP2/)
+> (Copied 2026-12-07 from [`snapquast73-boop/LIVPBP@5c02527d`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3),
+> originally restored 2026-11-20 after the upstream repo went 404 — see `flagged.html`
+> and `COORDINATION.md` for the verification log and flagged irregularities.)
 
 ---
 
