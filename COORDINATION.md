@@ -111,9 +111,13 @@ from the `pages-delivery.yml` workflow runner, which does have network access.
 | [#3](https://github.com/snapquast73-boop/PBP2/pull/3) | this record: PR/merge/Pages results, CI evidence, live-site check | `88c2818` |
 | [#4](https://github.com/snapquast73-boop/PBP2/pull/4) | game-page parity + 404 base-path verification | `8767fa3` |
 | [#5](https://github.com/snapquast73-boop/PBP2/pull/5) | parallel session `4a6cd680` supplementary schedule checks | `6f259d3` |
+| [#7](https://github.com/snapquast73-boop/PBP2/pull/7) | this record: final merge chain + post-merge live check | `53b694b` |
+| [#6](https://github.com/snapquast73-boop/PBP2/pull/6) | parallel session `6c42629e` final integration verification (COORDINATION.md only) | `f99f498` |
 
-`main` is at `6f259d3`; Pages build for it is `built`, and `pages build and deployment`,
-`Site checks` and `Published Pages delivery` are all success for that commit. The integrated
+`main` is at `f99f498`; Pages build for it is `built`, and `pages build and deployment`,
+`Site checks` and `Published Pages delivery` are all success for that commit. PR #6 changed
+`COORDINATION.md` only — `git diff 53b694b f99f498 -- . ':!COORDINATION.md'` is empty, so the
+live application tree is still exactly the PR #2 copy. The integrated
 tree passes `link-check` (42 refs), `contract-check` (8 bindings), `restoration-check`,
 `npm test` (64/0) and `tests/run-all.mjs` (4/4). The replay feed for 2026-08-26 re-fetched
 from the live URL after the final merge still shows the same header counts, the same 10
