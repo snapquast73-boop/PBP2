@@ -64,9 +64,45 @@ on upcoming game days is identical to the source.
 | P1 Copy LIVPBP tree into PBP2 | done | `arena-409ace60` | all files | `main` @ `5c02527` → PBP2 |
 | P2 Adapt paths (`/PBP2/`) + copy notes | done | `arena-409ace60` | `package.json`, `404.html`, `tests/*`, `README.md`, `COORDINATION.md` | table above |
 | P3 Verify (link/contract/restoration/smoke/server) | done | `arena-409ace60` | — | results above |
-| P4 PR → `main`, merge, confirm Pages | in progress | `arena-409ace60` | repo root | PR link recorded below |
+| P4 PR → `main`, merge, confirm Pages | done | `arena-409ace60` (+ `6c42629e` final integration verification) | repo root | PRs #1 & #2 merged; Pages `built` for `a695eae` |
 
-PR: (to be recorded) · Merge: (to be recorded) · Pages: https://snapquast73-boop.github.io/PBP2/
+PR: [#1](https://github.com/snapquast73-boop/PBP2/pull/1) (`arena/fc4055dd-pbp2`) · [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (`arena/409ace60-pbp2`) — **both MERGED** · merge commits `b40adc1` (#1), `a695eae` (#2) · Pages: https://snapquast73-boop.github.io/PBP2/ — **`built`** for `a695eae` (2026-12-07, confirmed via `gh api repos/snapquast73-boop/PBP2/pages/builds`)
+
+---
+
+## Integration verification — session `6c42629e` (2026-12-07)
+
+**Context / coordination:** This session (`arena/6c42629e-pbp2`) was tasked with the same
+copy+deploy as `arena/fc4055dd-pbp2` (PR #1) and `arena/409ace60-pbp2` (PR #2). On branching,
+`main` was an empty shell; by the time this session committed, both parallel copies had already
+merged (PRs #1 and #2), so `main` already contained the complete, path-adapted working site.
+Per the coordination brief ("avoid conflicts and duplicate work"), this session did **not** merge
+a redundant copy. Instead it performed the **final integration verification** of the already-merged
+tree and records it here.
+
+**What was verified against `origin/main` @ `a695eae` (the live Pages commit):**
+
+| Check | Result | How |
+|---|---|---|
+| `node tests/link-check.mjs` | OK (42 local references) | ran in a worktree at `a695eae` |
+| `node tools/restoration-check.mjs` | ALL CHECKS PASSED | ran in a worktree at `a695eae` |
+| `npm test` (`tools/smoke-test.mjs`, jsdom) | 64 passed, 0 failed | ran in a worktree at `a695eae` |
+| GitHub Pages build of `main` | `built` for `a695eae` | `gh api repos/snapquast73-boop/PBP2/pages/builds` |
+
+**Conclusion:** the deployed site at https://snapquast73-boop.github.io/PBP2/ is a faithful,
+path-adapted copy of the reference https://snapquast73-boop.github.io/LIVPBP/ and is live. It is
+fully client-side (fetches the public MLB StatsAPI in the browser), so it works for any date with
+games — exactly like the reference — with no build step or backend required.
+
+**Sources used:** upstream working site `snapquast73-boop/LIVPBP` (cloned); official data host
+https://statsapi.mlb.com (MLB StatsAPI); PBP2 Pages config via `gh api`.
+
+**Flagged irregularities (none block the merge):** none new. The copy is byte-identical to the
+source working tree plus the `/PBP2/` path adaptations already recorded by `arena-409ace60`. The
+upstream `flagged.html` / `docs/*` / `audit/*` LIVPBP links are preserved as provenance (they point
+to valid upstream commits). Note: as of 2026-12-07 the MLB season is out of session, so the live
+site shows the **handled offseason empty state** ("No games scheduled" + jump-to-most-recent-date)
+until the next slate — this is expected behavior, not a defect.
 
 ---
 
