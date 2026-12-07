@@ -103,6 +103,21 @@ from the `pages-delivery.yml` workflow runner, which does have network access.
 
 ---
 
+## Supplementary official-source check — session `arena/4a6cd680-pbp2` (2026-12-07)
+
+The core copy/deployment task was already completed by session `arena-409ace60` in [PR #2](https://github.com/snapquast73-boop/PBP2/pull/2), with the deployment/live-site record added in [PR #3](https://github.com/snapquast73-boop/PBP2/pull/3). This session's initial P1 claim (`dcbb170`) was pushed before that concurrent work was visible. A subsequent pull surfaced add/add conflicts; to preserve the integrated work, the PBP2 files from updated `origin/main` were retained, and this session contributes only the supplemental official schedule checks in [`docs/verification-report.md`](docs/verification-report.md). No code from the other sessions was replaced and no force-push was used.
+
+| Check | Status | Official source / evidence |
+|---|---|---|
+| Schedule for the requested historical date `2026-08-26` | Confirmed `totalGames: 15`; PBP2 public replay-feed route loaded for this date | [MLB StatsAPI schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26) · [PBP2 live date link](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26) |
+| Current date `2026-12-07` | Confirmed `totalGames: 0`; offseason empty-state behavior is expected | [MLB StatsAPI schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-12-07) |
+| Upcoming 2027 schedule window | API returns scheduled games in the 2027-02-01 through 2027-03-31 range; first returned date `2027-02-19`; no outcome inferred | [MLB StatsAPI schedule range](https://statsapi.mlb.com/api/v1/schedule?sportId=1&startDate=2027-02-01&endDate=2027-03-31) |
+| Test suite on integrated PBP2 tree | `npm test` 64/64; `tests/run-all.mjs` 47 jsdom checks / 42 local references / 8 bindings; restoration all pass; props provenance 5/5; local Pages delivery bytes match | [smoke tests](https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs) · [test runner](https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs) · [provenance test](https://github.com/snapquast73-boop/PBP2/blob/main/tests/props-provenance-test.mjs) · [official gameStatus registry](https://statsapi.mlb.com/api/v1/gameStatus) |
+
+This is a schedule/date compatibility check, not a guarantee of future API availability or exhaustive verification of future game payloads. Existing unverified values and deviations remain on [`flagged.html`](flagged.html). This session's task scope is complete; the copy itself is already live at https://snapquast73-boop.github.io/PBP2/.
+
+---
+
 ## Preserved LIVPBP board (verbatim, for provenance — do not edit)
 
 Repo: `snapquast73-boop/LIVPBP` · Site: https://snapquast73-boop.github.io/LIVPBP/
