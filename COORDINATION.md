@@ -64,9 +64,39 @@ on upcoming game days is identical to the source.
 | P1 Copy LIVPBP tree into PBP2 | done | `arena-409ace60` | all files | `main` @ `5c02527` → PBP2 |
 | P2 Adapt paths (`/PBP2/`) + copy notes | done | `arena-409ace60` | `package.json`, `404.html`, `tests/*`, `README.md`, `COORDINATION.md` | table above |
 | P3 Verify (link/contract/restoration/smoke/server) | done | `arena-409ace60` | — | results above |
-| P4 PR → `main`, merge, confirm Pages | in progress | `arena-409ace60` | repo root | PR link recorded below |
+| P4 PR → `main`, merge, confirm Pages | done | `arena-409ace60` | repo root | PR #2 merged; Pages built and live-verified |
 
-PR: (to be recorded) · Merge: (to be recorded) · Pages: https://snapquast73-boop.github.io/PBP2/
+PR: [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (copy + `/PBP2/` path adaptations;
+merged after add/add conflict resolution against the parallel session's PR #1 — see the
+merge record below). Merge: **merged** at `a695eaefe42fa096c3ce8eb24241973cba9cf354`
+(2026-12-07T23:37:15Z). Pages: https://snapquast73-boop.github.io/PBP2/ — build for
+`a695eae` reached status `built` at 2026-12-07T23:37:43Z
+(`gh api repos/snapquast73-boop/PBP2/pages/builds`).
+
+**Live-site check after deploy (2026-12-07, `arena-409ace60`).** Pages serves the merged
+tree; every page was fetched from the published URL and compared to the source site:
+
+| Page | Result |
+|---|---|
+| [`/PBP2/reviews.html?date=2026-08-26`](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26) | Same content as [LIVPBP](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26): identical header counts (10 Reviews / 8 Challenges / 2 Umpire reviews / 68 ABS challenges / 1 Boundary call / 0 Under review / 1 Runs at risk / 0 Scoring changes), the same 10 feed entries (gamePks 823015, 824555, 824963, 822692, 823506 ×3, 823096, 823180 ×2 with identical play text, rulings, scores and challenge counters), and the same footer “15 game(s) on Wed Aug 26, 2026 · 0 live · 78 tracked entries”. All feed `game.html` links resolve under `/PBP2/` and every citation is the official `statsapi.mlb.com/api/v1/game/<gamePk>/playByPlay` endpoint. **Row order differs between the two fetches**: the feed is ordered by the visitor's local log `lastSeen` (`assets/js/reviews-feed.js:626`, `assets/js/feed-log.js:124`), i.e. the order in which that browser first scanned each game, so it is per-visitor state and not site content — the source code is byte-identical. |
+| [`/PBP2/`](https://snapquast73-boop.github.io/PBP2/) | Scoreboard loads live schedule from StatsAPI and correctly reports “No games scheduled for Mon Dec 7, 2026” with the “Most recent date with games: Wed Oct 28, 2026” fallback (off-season, expected). |
+| [`/PBP2/flagged.html`](https://snapquast73-boop.github.io/PBP2/flagged.html) | Renders with the PBP2 copy banner at the top of `<main>`, followed by the unedited LIVPBP verification tables (T-1…T-12, I-1…) with their official source links. |
+| `/PBP2/COORDINATION.md` | Served by Pages (linked from the flagged banner). |
+
+**Deploy + CI evidence** (`gh api` / `gh run list`, 2026-12-07):
+
+| Item | Result |
+|---|---|
+| Pages build for `a695eae` | `built` — 2026-12-07T23:37:43Z (`repos/…/pages/builds`) |
+| `pages build and deployment` (run 47946134859) | success |
+| `Site checks` (run 47946136390, push `a695eae`) | success — `restoration-check` + `npm ci` + `npm test` on Node 22 |
+| `Published Pages delivery` (run 47946231964, `workflow_run`, head `a695eae`) | success — this is the byte-comparison role of `pages-delivery.yml`; it checked out the deployed revision and compared it against the published site, so the live site was confirmed to serve commit `a695eae` |
+| `reviews.html?date=2026-10-28` (off-season spot check) | 1 game / 2 tracked entries, renders normally with the empty-state text |
+
+Note on tooling: this sandbox has no outbound network, so `tests/pages-delivery.mjs`
+against the live URL and `curl` both fail with `ECONNRESET` here; the live pages above were
+retrieved with the agent's web-fetch tool instead. `tests/pages-delivery.mjs` still works
+from the `pages-delivery.yml` workflow runner, which does have network access.
 
 ---
 
