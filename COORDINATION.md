@@ -140,6 +140,20 @@ This is a schedule/date compatibility check, not a guarantee of future API avail
 
 ---
 
+## Line-by-line official-source audit & upcoming-game-day readiness — session `arena-eee765f7` (2026-12-07)
+
+- **Session ID:** `eee765f7` (fixed Arena branch `arena/eee765f7-pbp2`, rebased on `main` @ `6f259d3`). Per Arena branch policy, all commits and the PR stay on `arena/eee765f7-pbp2` rather than `session-<id>/<task>` (logged as branch-policy constraint matching upstream `F-001`).
+- **Prior merged work preserved verbatim:** PR [#1](https://github.com/snapquast73-boop/PBP2/pull/1) (`fc4055dd`, `b40adc1`), PR [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (`409ace60`, `a695eae`), PR [#3](https://github.com/snapquast73-boop/PBP2/pull/3) (`409ace60`, `88c2818`), PR [#4](https://github.com/snapquast73-boop/PBP2/pull/4) (`409ace60`, `8767fa3`), PR [#5](https://github.com/snapquast73-boop/PBP2/pull/5) (`4a6cd680`, `6f259d3`). No app code (`assets/`, `server.mjs`, `index.html`, `game.html`, `reviews.html`) is modified so `LIVPBP` (`5c02527d3c7a56ea66c698cfabff80a407b6dfd3`) runtime parity remains byte-identical.
+
+| Task | Status | Owner session | File scope | Source / Notes |
+|---|---|---|---|---|
+| P5 Byte-parity diff vs `LIVPBP` @ `5c02527` + full local test suites | in progress | `arena-eee765f7` | read-only verification | [LIVPBP @ `5c02527`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3) |
+| P6 Per-game official MLB StatsAPI verification of all 15 `2026-08-26` games (counters + 10 reviews + `823180` linescore), 30 team codes, `gameStatus`, `eventTypes`, and upcoming `2027-02-19` / `2027-03-25` slates | in progress | `arena-eee765f7` | `audit/pbp2-line-by-line-audit-2026-12-07.md` | [2026-08-26 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26) · [2027 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&startDate=2026-12-07&endDate=2027-04-01&fields=dates,date,totalGames) |
+| P7 Publish §15 (`P2-1`…`P2-13`) on `flagged.html` with official `https://` source link on every row | in progress | `arena-eee765f7` | `flagged.html` (append §15 only) | [PBP2 Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html) |
+| P8 Integration: PR → `main`, merge, verify CI + GitHub Pages deploy, record results | in progress | `arena-eee765f7` | `COORDINATION.md` | [PBP2 Pages API](https://api.github.com/repos/snapquast73-boop/PBP2/pages) |
+
+---
+
 ## Preserved LIVPBP board (verbatim, for provenance — do not edit)
 
 Repo: `snapquast73-boop/LIVPBP` · Site: https://snapquast73-boop.github.io/LIVPBP/
