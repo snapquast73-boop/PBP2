@@ -20,6 +20,17 @@
   </header>
 
   <main class="flagged-main">
+    <div class="flagged-intro" style="border:1px solid var(--border, #ccc); border-radius:8px; padding:12px 16px; margin-bottom:16px;">
+      <p style="margin:0">
+        <strong>📋 PBP2 copy (2026-12-07):</strong> this page is part of a verbatim copy of
+        <a href="https://github.com/snapquast73-boop/LIVPBP" target="_blank" rel="noopener">snapquast73-boop/LIVPBP</a>
+        (<code>main</code> @ <code>5c02527</code>) into
+        <a href="https://github.com/snapquast73-boop/PBP2" target="_blank" rel="noopener">snapquast73-boop/PBP2</a>,
+        adapted only for the <code>/PBP2/</code> Pages path. The verification tables below still cite the
+        <code>LIVPBP</code> repo and its commits as evidence — that is provenance, not a stale link.
+        See <a href="COORDINATION.md">COORDINATION.md</a> (PBP2 copy record) for details.
+      </p>
+    </div>
     <div class="flagged-intro">
       <h1 style="margin-top:0">Flagged for Review</h1>
       <p>
@@ -30,16 +41,14 @@
         <span class="status-unverified">unverified</span>.
       </p>
       <p>
-        <strong>Provenance:</strong> this PBP2 copy is based on the restored
-        <a href="https://github.com/snapquast73-boop/LIVPBP">LIVPBP</a> tree. That project's initial upload
-        contained the pages, README and server but <strong>none of the front-end assets</strong>
-        (<code>assets/css/style.css</code> and the eight <code>assets/js/*.js</code> files); its original
-        linked source repository (<code>buffedlizard55-lab/MLB-Live-PBP</code>) returned <strong>404</strong>,
-        so the assets were reconstructed and checked against the documented page contract and official
-        StatsAPI shapes. The source project's historical checks and the current PBP2 copy checks are
-        distinguished in <a href="docs/verification-report.md">the verification report</a>. Historical
-        checks do not assert that every live or future game record has been independently verified;
-        unsupported values remain listed below and are not filled in.
+        <strong>Status of the site:</strong> the uploaded repository contained the pages, README and
+        server but <strong>none of the front-end assets</strong> (<code>assets/css/style.css</code> and the
+        eight <code>assets/js/*.js</code> files). The original upstream repository that hosted them
+        (<code>buffedlizard55-lab/MLB-Live-PBP</code>) returns <strong>404</strong> from the GitHub API, so the
+        assets were reconstructed from the contract the pages and README define, then verified with a
+        network-free test harness (<code>tools/smoke-test.mjs</code>) against payload shapes captured
+        from the live StatsAPI. The pages, class names, element ids, globals, endpoints, polling
+        cadences and feature set are unchanged.
       </p>
     </div>
 

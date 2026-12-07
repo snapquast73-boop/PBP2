@@ -1,12 +1,40 @@
 # ⚾ MLB Live PBP — Live MLB Scoreboard & Play-by-Play
 
 > ### 📋 **PBP2 COPY NOTE (2026-12-07)** 📋
-> PBP2 is a working copy of [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP), copied from upstream `main` commit [`5c02527`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3). The copied source already contains the restored assets, documentation, tests, and a public **[Flagged for Review](flagged.html)** page. PBP2 changes are tracked separately so this copy can be iterated without changing LIVPBP.
+> This repository (`snapquast73-boop/PBP2`) is a **working copy** of
+> [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP) — the best-working
+> site so far — created so the site can be iterated on without touching the original.
+> The entire `LIVPBP` tree (`main` @ `5c02527`) was copied verbatim, then adapted for this
+> repo's GitHub Pages project path (`/PBP2/`): `package.json` homepage, the `404.html`
+> base-path logic, the test-harness URLs (`tests/jsdom-render-test.mjs`,
+> `tests/props-provenance-test.mjs`), `tests/README.md` links, and the live-demo links below.
+> No application code (`assets/`, `server.mjs`, page HTML) was changed. Historical records
+> (`flagged.html`, `docs/`, `audit/`, `COORDINATION.md`) still reference the `LIVPBP` repo
+> and its commits as evidence — that is intentional provenance, not a stale link.
+> Live site: <https://snapquast73-boop.github.io/PBP2/> · Source site:
+> <https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26>
+
+> ### ♻️ **RESTORATION NOTE (2026-11-20)** ♻️
+> This repository was uploaded incomplete: the three HTML pages referenced a stylesheet and nine
+> scripts under `assets/` that were **not** part of the upload, so GitHub Pages served an unstyled,
+> inert page. The original author's repository (the previous "Live demo" link) no longer exists on
+> GitHub (`404`), so the client could not be copied back.
 >
-> The source repository's 2026-11-20 restoration and verification history is preserved below and in [`docs/verification-report.md`](docs/verification-report.md), [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md), and [`COORDINATION.md`](COORDINATION.md). Those historical checks are not a claim that every live game record has been independently re-fetched in this copy; unknown or reconstructed values remain listed in **[Flagged for Review](flagged.html)**. This copy is published at [snapquast73-boop.github.io/PBP2](https://snapquast73-boop.github.io/PBP2/).
+> What was done here: every missing asset was re-implemented against the pages' own DOM contract and
+> the **official MLB StatsAPI**, then verified — field by field, with the official response linked for
+> each one — in [`docs/verification-report.md`](docs/verification-report.md), and end-to-end with
+> `node tests/jsdom-render-test.mjs` (field map: `docs/statsapi-field-map.md`). Known deviations from this README's description of the
+> original (refresh cadence, the reduced hit-forecast drivers, the simplified review score tracker,
+> and every unverified item) are published on the
+> **[⚑ Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html)** page, with source
+> links. The text below is the original project documentation, unchanged apart from this note, the
+> demo link, the file-tree entries that now exist, and the test commands in "Run it locally".
 
 > ### 🛑 **CHECKPOINT NOTICE: `v1.0.0-stable-checkpoint`** 🛑
-> The source project's stable checkpoint tag is not included in this copy's git history. For PBP2, use the GitHub repository's commit history to return to the imported baseline; do not run the source tag's reset command here.
+> **This tag marks a safe, working baseline of the code. If any experimental changes break the app, you can instantly revert back to this stable state by running:**
+> ```bash
+> git reset --hard v1.0.0-stable-checkpoint
+> ```
 
 A zero-dependency, static web app that pulls **live MLB game data** straight from the
 public MLB StatsAPI and renders it in a **Gameday-style scoreboard** — exactly the data

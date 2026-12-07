@@ -4,7 +4,7 @@ Everything here runs against the **shipped** files. Nothing is a mock of the app
 thing is the HTTP layer, and it is stubbed with payloads copied verbatim from the official MLB
 StatsAPI (see each fixture's `_provenance` block).
 
-| Check | Command | What it proves | Implementation / official evidence |
+| Check | Command | What it proves | Official Source |
 | --- | --- | --- | --- |
 | Link / asset check | `node tests/link-check.mjs` | every `href`, `src` and CSS `url()` in the site resolves to a file that exists, and no page uses a root-absolute path that would break under `/PBP2/` | [`tests/link-check.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tests/link-check.mjs) |
 | Contract check | `node tests/contract-check.mjs` | every inline handler (`onclick="Scoreboard.prevDay()"`), every `getElementById()` target and the script load order are consistent across the pages — a typo here would silently disable a feature | [`tests/contract-check.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tests/contract-check.mjs) |

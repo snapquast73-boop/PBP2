@@ -1,38 +1,121 @@
-# PBP2 replica task board — session `arena/4a6cd680-pbp2`
+# COORDINATION.md — shared task board
 
-Repo: `snapquast73-boop/PBP2` · Site: https://snapquast73-boop.github.io/PBP2/ · Source baseline: [`snapquast73-boop/LIVPBP` commit `5c02527d3c7a56ea66c698cfabff80a407b6dfd3`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3)
-
-## Arena branch constraint
-
-Arena fixes this session to `arena/4a6cd680-pbp2`; creating or pushing a separate `session-<id>/<task>` branch is not permitted. Work is confined to the fixed branch. This session is the integration owner for the copy in PBP2; historical source-repository coordination below is retained as provenance, not an active claim in PBP2.
-
-## PBP2 task board
-
-| Task | Status | Owner | File scope | Notes |
-|---|---|---|---|---|
-| P1 — Copy the working LIVPBP site, adapt the copy's own project links, run tests, verify current/upcoming schedule behavior, publish and record result | in progress | `arena/4a6cd680-pbp2` | mirrored site files and this board | Source tree fetched from upstream `main` at `5c02527d3c7a56ea66c698cfabff80a407b6dfd3`. Claim was pushed first as commit `dcbb170`. |
-
-## PBP2 verification log / flagged items
-
-| Date | Check | Source | Result |
-|---|---|---|---|
-| 2026-12-07 | Source tree, README, upstream coordination log, audit reports, flagged page, and project scripts reviewed before copying | [`LIVPBP main @ 5c02527`](https://github.com/snapquast73-boop/LIVPBP/tree/5c02527d3c7a56ea66c698cfabff80a407b6dfd3) | The upstream project contains the complete static app, previous verification artifacts, and tests; these are copied intact except for PBP2-specific links/metadata. |
-| 2026-12-07 | MLB schedule for current date | [Official MLB StatsAPI schedule for 2026-12-07](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-12-07) | `totalGames: 0`; offseason empty-state path is expected today. |
-| 2026-12-07 | Future published schedule entries in 2027 spring training window | [Official MLB StatsAPI schedule, 2027-02-01 through 2027-03-31](https://statsapi.mlb.com/api/v1/schedule?sportId=1&startDate=2027-02-01&endDate=2027-03-31) | API returns upcoming 2027 scheduled games (first date in response: 2027-02-19). This confirms the source API supports future dates; no game results or unreturned fields are inferred. |
-| 2026-12-07 | Source verification reports, field map, fixture provenance, flagged page, and regression harness | [`docs/verification-report.md`](docs/verification-report.md), [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md), [`flagged.html`](flagged.html), [`tests/README.md`](tests/README.md) | Preserved from source; historical source checks are explicitly dated. Items without an official confirmed value remain blank/flagged. The copied site's full behavior has not been live-verified for every date or every game. |
-| 2026-12-07 | `npm ci`, `npm test`, `tests/run-all.mjs`, `tools/restoration-check.mjs`, `tests/props-provenance-test.mjs` | [PBP2 test instructions](https://github.com/snapquast73-boop/PBP2/blob/main/tests/README.md) · [StatsAPI game status](https://statsapi.mlb.com/api/v1/gameStatus) · [StatsAPI fixture schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-28&hydrate=review,probablePitcher,decisions,linescore) | `npm ci`: 0 vulnerabilities; `npm test`: 64/64; `run-all`: 47/47 jsdom, 42 local references, 8 bindings; restoration checker: all checks passed; props provenance: 5/5. |
-| 2026-12-07 | Site served locally; delivery checker compared the deployed-file candidate set and nested 404 route | [PBP2 delivery checker](https://github.com/snapquast73-boop/PBP2/blob/main/tests/pages-delivery.mjs) · [GitHub Pages publishing-source documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) | 200 and byte-identical for all linked pages/assets/docs; nested missing route returned 404 and byte-matched `404.html`. This is local verification; public delivery is pending PR merge. |
-| 2026-12-07 | Supplied reference date schedule | [Official StatsAPI schedule for 2026-08-26](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26) · [PBP2 deep-link tests](https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs) | Official schedule reports 15 games; copied client honors `?date=YYYY-MM-DD` as covered by regression tests. |
-
-Irregularities carried forward for review: upstream restoration artifacts describe a reconstruction of the original incomplete LIVPBP upload; PBP2 itself is a copy of the restored baseline, not a fresh independent recreation. Historical API verification does not imply verification of every future game payload. The unavailable original project artifacts and other U-items remain listed on the public `flagged.html` page. The stable checkpoint tag from LIVPBP is not part of PBP2's separate git history; the PBP2 README calls this out rather than implying the source tag exists here.
+Repo: `snapquast73-boop/PBP2` · Site: https://snapquast73-boop.github.io/PBP2/
+Updated 2026-12-07 by session **`arena-409ace60`** (branch `arena/409ace60-pbp2`).
 
 ---
 
-# Preserved source-repository coordination history (LIVPBP)
+## PBP2 copy record (2026-12-07) — session `arena-409ace60`
 
-The following is the source project's coordination board as it existed at copied commit `5c02527`. It is retained for provenance. Historical source branch/PR status refers to `snapquast73-boop/LIVPBP`, not this PBP2 copy.
+**What happened:** `snapquast73-boop/PBP2` started as an empty repo (only `README.md`,
+`main` @ `8daac99`). The whole `snapquast73-boop/LIVPBP` tree (`main` @ `5c02527`,
+"Merge pull request #33") was copied verbatim into this repo so the site can be iterated
+on as a copy of the best-working site
+([source reviews feed](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26)).
+The copied `COORDINATION.md` below is the **LIVPBP** board, preserved verbatim as provenance;
+this section is the PBP2 board going forward.
 
-# COORDINATION.md — shared task board
+**Copy scope:** all 43 files — pages (`index.html`, `game.html`, `reviews.html`,
+`flagged.html`, `404.html`), `assets/css/style.css`, all 8 `assets/js/*.js`,
+`server.mjs`, `docs/`, `audit/`, `tests/` (incl. fixtures), `tools/`,
+`.github/workflows/`, `package.json`, `package-lock.json`, `LICENSE`, `.gitignore`,
+`.nojekyll`. The source repo's `.git` was **not** copied (fresh history here).
+
+**PBP2 adaptations (only these — no application code changed):**
+
+| File | Change | Why |
+|---|---|---|
+| `package.json` | `homepage` → `https://snapquast73-boop.github.io/PBP2/` | Pages project path |
+| `404.html` | base-path logic `/LIVPBP/` → `/PBP2/` | 404 page resolves assets from project root |
+| `tests/jsdom-render-test.mjs` | jsdom URL host path → `/PBP2/` | test harness origin |
+| `tests/props-provenance-test.mjs` | jsdom URL host path → `/PBP2/` | test harness origin |
+| `tests/link-check.mjs` | comment `/LIVPBP/` → `/PBP2/` | comment accuracy |
+| `tests/README.md` | `/LIVPBP/` + repo links → `PBP2` | self-referential docs |
+| `README.md` | copy note at top; Flagged + live-demo links → `PBP2` | this repo's live site |
+| `COORDINATION.md` | this section prepended | PBP2 board |
+
+**Deliberately unchanged (provenance, not stale links):** `flagged.html`, `docs/*`,
+`audit/*`, and the LIVPBP board below keep their `LIVPBP` repo/commit URLs as evidence of
+where the code and verification came from. `assets/js/reviews.js` keeps its comment
+referencing `LIVPBP2`'s classification (a third repo, cited as a source).
+
+**Verification performed (this session):**
+
+| Check | Result | Source |
+|---|---|---|
+| Source site renders the replay feed for 2026-08-26 | Confirmed — 10 reviews, 68 ABS challenges, 15 games | https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26 |
+| Source tree completeness (43 files, no missing `assets/`) | Confirmed via `git clone` + file listing | https://github.com/snapquast73-boop/LIVPBP/tree/main |
+| `node tests/link-check.mjs` | PASS (see PR) | `tests/link-check.mjs` |
+| `node tests/contract-check.mjs` | PASS (see PR) | `tests/contract-check.mjs` |
+| `node tools/restoration-check.mjs` | ALL CHECKS PASSED (see PR) | `tools/restoration-check.mjs` |
+| `npm test` (`tools/smoke-test.mjs`, jsdom) | PASS (see PR) | `tools/smoke-test.mjs` |
+| Local server round-trip (`server.mjs` + curl) | PASS (see PR) | `server.mjs` |
+| GitHub Pages deploy of `main` | PASS (see PR) | https://snapquast73-boop.github.io/PBP2/ |
+
+**Flagged irregularities for PBP2:** none new. All LIVPBP unverified items remain
+published on [`flagged.html`](flagged.html) (unchanged). The PBP2 site is a byte-for-byte
+copy of the source site's working tree plus the path adaptations above, so its behaviour
+on upcoming game days is identical to the source.
+
+**Task board (PBP2):**
+
+| Task | Status | Session | File scope | Notes |
+|---|---|---|---|---|
+| P1 Copy LIVPBP tree into PBP2 | done | `arena-409ace60` | all files | `main` @ `5c02527` → PBP2 |
+| P2 Adapt paths (`/PBP2/`) + copy notes | done | `arena-409ace60` | `package.json`, `404.html`, `tests/*`, `README.md`, `COORDINATION.md` | table above |
+| P3 Verify (link/contract/restoration/smoke/server) | done | `arena-409ace60` | — | results above |
+| P4 PR → `main`, merge, confirm Pages | done | `arena-409ace60` | repo root | PR #2 merged; Pages built and live-verified |
+
+PR: [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (copy + `/PBP2/` path adaptations;
+merged after add/add conflict resolution against the parallel session's PR #1 — see the
+merge record below). Merge: **merged** at `a695eaefe42fa096c3ce8eb24241973cba9cf354`
+(2026-12-07T23:37:15Z). Pages: https://snapquast73-boop.github.io/PBP2/ — build for
+`a695eae` reached status `built` at 2026-12-07T23:37:43Z
+(`gh api repos/snapquast73-boop/PBP2/pages/builds`).
+
+**Live-site check after deploy (2026-12-07, `arena-409ace60`).** Pages serves the merged
+tree; every page was fetched from the published URL and compared to the source site:
+
+| Page | Result |
+|---|---|
+| [`/PBP2/reviews.html?date=2026-08-26`](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26) | Same content as [LIVPBP](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26): identical header counts (10 Reviews / 8 Challenges / 2 Umpire reviews / 68 ABS challenges / 1 Boundary call / 0 Under review / 1 Runs at risk / 0 Scoring changes), the same 10 feed entries (gamePks 823015, 824555, 824963, 822692, 823506 ×3, 823096, 823180 ×2 with identical play text, rulings, scores and challenge counters), and the same footer “15 game(s) on Wed Aug 26, 2026 · 0 live · 78 tracked entries”. All feed `game.html` links resolve under `/PBP2/` and every citation is the official `statsapi.mlb.com/api/v1/game/<gamePk>/playByPlay` endpoint. **Row order differs between the two fetches**: the feed is ordered by the visitor's local log `lastSeen` (`assets/js/reviews-feed.js:626`, `assets/js/feed-log.js:124`), i.e. the order in which that browser first scanned each game, so it is per-visitor state and not site content — the source code is byte-identical. |
+| [`/PBP2/`](https://snapquast73-boop.github.io/PBP2/) | Scoreboard loads live schedule from StatsAPI and correctly reports “No games scheduled for Mon Dec 7, 2026” with the “Most recent date with games: Wed Oct 28, 2026” fallback (off-season, expected). |
+| [`/PBP2/flagged.html`](https://snapquast73-boop.github.io/PBP2/flagged.html) | Renders with the PBP2 copy banner at the top of `<main>`, followed by the unedited LIVPBP verification tables (T-1…T-12, I-1…) with their official source links. |
+| `/PBP2/COORDINATION.md` | Served by Pages (linked from the flagged banner). |
+
+**Deploy + CI evidence** (`gh api` / `gh run list`, 2026-12-07):
+
+| Item | Result |
+|---|---|
+| Pages build for `a695eae` | `built` — 2026-12-07T23:37:43Z (`repos/…/pages/builds`) |
+| `pages build and deployment` (run 47946134859) | success |
+| `Site checks` (run 47946136390, push `a695eae`) | success — `restoration-check` + `npm ci` + `npm test` on Node 22 |
+| `Published Pages delivery` (run 47946231964, `workflow_run`, head `a695eae`) | success — this is the byte-comparison role of `pages-delivery.yml`; it checked out the deployed revision and compared it against the published site, so the live site was confirmed to serve commit `a695eae` |
+| `reviews.html?date=2026-10-28` (off-season spot check) | 1 game / 2 tracked entries, renders normally with the empty-state text |
+
+Note on tooling: this sandbox has no outbound network, so `tests/pages-delivery.mjs`
+against the live URL and `curl` both fail with `ECONNRESET` here; the live pages above were
+retrieved with the agent's web-fetch tool instead. `tests/pages-delivery.mjs` still works
+from the `pages-delivery.yml` workflow runner, which does have network access.
+
+---
+
+## Supplementary official-source check — session `arena/4a6cd680-pbp2` (2026-12-07)
+
+The core copy/deployment task was already completed by session `arena-409ace60` in [PR #2](https://github.com/snapquast73-boop/PBP2/pull/2), with the deployment/live-site record added in [PR #3](https://github.com/snapquast73-boop/PBP2/pull/3). This session's initial P1 claim (`dcbb170`) was pushed before that concurrent work was visible. A subsequent pull surfaced add/add conflicts; to preserve the integrated work, the PBP2 files from updated `origin/main` were retained, and this session contributes only the supplemental official schedule checks in [`docs/verification-report.md`](docs/verification-report.md). No code from the other sessions was replaced and no force-push was used.
+
+| Check | Status | Official source / evidence |
+|---|---|---|
+| Schedule for the requested historical date `2026-08-26` | Confirmed `totalGames: 15`; PBP2 public replay-feed route loaded for this date | [MLB StatsAPI schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26) · [PBP2 live date link](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26) |
+| Current date `2026-12-07` | Confirmed `totalGames: 0`; offseason empty-state behavior is expected | [MLB StatsAPI schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-12-07) |
+| Upcoming 2027 schedule window | API returns scheduled games in the 2027-02-01 through 2027-03-31 range; first returned date `2027-02-19`; no outcome inferred | [MLB StatsAPI schedule range](https://statsapi.mlb.com/api/v1/schedule?sportId=1&startDate=2027-02-01&endDate=2027-03-31) |
+| Test suite on integrated PBP2 tree | `npm test` 64/64; `tests/run-all.mjs` 47 jsdom checks / 42 local references / 8 bindings; restoration all pass; props provenance 5/5; local Pages delivery bytes match | [smoke tests](https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs) · [test runner](https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs) · [provenance test](https://github.com/snapquast73-boop/PBP2/blob/main/tests/props-provenance-test.mjs) · [official gameStatus registry](https://statsapi.mlb.com/api/v1/gameStatus) |
+
+This is a schedule/date compatibility check, not a guarantee of future API availability or exhaustive verification of future game payloads. Existing unverified values and deviations remain on [`flagged.html`](flagged.html). This session's task scope is complete; the copy itself is already live at https://snapquast73-boop.github.io/PBP2/.
+
+---
+
+## Preserved LIVPBP board (verbatim, for provenance — do not edit)
 
 Repo: `snapquast73-boop/LIVPBP` · Site: https://snapquast73-boop.github.io/LIVPBP/
 Updated 2026-11-20 by session **`arena-f7276bda`** (branch `arena/f7276bda-livpbp`).
@@ -741,3 +824,31 @@ same thing, and its PR #24 merged after PR #23. Nothing was lost and nothing was
 - **Live verification (2026-11-22, after the build):**
   - [`/reviews.html?date=2026-08-28`](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-28) → README-format prefixed counter lines on every challenge row (`BAL: 0 manager challenges left now (1 used)`, `TOR: 1 manager challenge left now (1 used)`, …), both-teams summaries (`Challenges left: PIT 1 MGR · 2 ABS — STL 1 MGR · 2 ABS` / `SD 1 MGR · 1 ABS — TB 1 MGR · 1 ABS`), honest `— (not observed before ruling)` markings (no inferred Before scores), and **entry-scoped irregularity notes** (`Before-review score was not observed for 824960:47:p:MF …` on its own row only) — the pre-fix misattribution (same first note repeated on every row) is gone.
   - [`/flagged.html`](https://snapquast73-boop.github.io/LIVPBP/flagged.html) → sections 1–**14** live: §13 (`af75fbfd` AF-1…AF-7) + §14 (`6e2a58d9` R2-1…R2-11), every row carrying its official/first-party source link and unverifiable wording marked unverified.
+
+---
+
+## Preserved parallel-session board — `arena/fc4055dd-pbp2` (verbatim, merged 2026-12-07)
+
+> This board was on `main` (PR #1, merge commit `b40adc1`) when session `arena-409ace60`
+> merged `main` into `arena/409ace60-pbp2` (PR #2) to resolve the add/add conflict between
+> the two parallel copies. Both sessions copied the same LIVPBP source (`5c02527`); the
+> trees differ only in the 9 `/PBP2/` path-adaptation files, resolved in favour of the
+> adapted versions (the verbatim copy's app code is byte-identical in both). This board is
+> preserved verbatim below so no session work is discarded.
+
+# Coordination
+
+| Task | Status | Owner session | File scope |
+|---|---|---|---|
+| Copy and validate LIVPBP site for upcoming game days | done | arena/fc4055dd-pbp2 | site files, tests, docs, workflows; COORDINATION.md |
+
+## Log
+- 2026-12-07 — Claimed the initial repository-copy task on branch `arena/fc4055dd-pbp2`. Source repository: https://github.com/snapquast73-boop/LIVPBP (requested reference: https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26). No other tasks were listed because this board did not exist at start.
+
+## Copy task completion — `arena/fc4055dd-pbp2` (2026-12-07)
+
+- **Copied baseline:** source repo [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP), HEAD `5c02527d3c7a56ea66c698cfabff80a407b6dfd3`, into PBP2. Copied the live site, JS/CSS, server, workflows, fixtures, tests, audit records, and verification docs; the source repository's coordination/history is retained below this entry. Git metadata was not copied.
+- **Relevant operational pages:** [Replay Feed for 2026-08-26](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26), [Flagged for Review](https://snapquast73-boop.github.io/LIVPBP/flagged.html), and [official MLB StatsAPI](https://statsapi.mlb.com/api/v1).
+- **Verification performed:** `npm install --no-save jsdom`; `npm test` (64 passed, 0 failed); `node tests/run-all.mjs` (47 jsdom render checks plus syntax, local link, and contract checks all passed); `node tools/restoration-check.mjs` (all checks passed, including local server endpoints and prevention of `.git` exposure). Deterministic fixture content and field sources are documented in [`docs/verification-report.md`](docs/verification-report.md) and [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md).
+- **Irregularities:** this was an incomplete blank PBP2 shell, so the full source project replaced the placeholder README. MLB API behavior is inherently live and can change; the project's `flagged.html` publishes items needing review instead of fabricating values. First `npm test` attempt failed because jsdom was not installed; after following the documented install command, the full suite passed. `npm ci` in this environment did not make jsdom importable, so use the documented `npm install --no-save jsdom` for local tests.
+- **Publication:** copied project is ready for pull request and Pages integration. No other session claims were present in the PBP2 board at claim time.
