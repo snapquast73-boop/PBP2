@@ -118,6 +118,43 @@ This is a schedule/date compatibility check, not a guarantee of future API avail
 
 ---
 
+## Independent full recount & line-by-line audit — session `0043cafa` (`arena/0043cafa-pbp2`, 2026-12-07)
+
+**Task board (session `0043cafa`):**
+
+| Task | Status | Owner session | File scope | Notes / Official source |
+|---|---|---|---|---|
+| `PBP2-1` Initial claim & verbatim `LIVPBP@5c02527d` copy | done (superseded by PRs #1–#2) | `0043cafa` | `COORDINATION.md`, full tree copy (`7bf896c`, `ebaf376`) | Source: [`LIVPBP@5c02527d`](https://github.com/snapquast73-boop/LIVPBP/tree/5c02527d3c7a56ea66c698cfabff80a407b6dfd3). Core copy & `/PBP2/` adaptations merged earlier via parallel PRs #1 (`fc4055dd`) and #2 (`409ace60`); kept their integrated files verbatim on merge commit `27bb348`. |
+| `PBP2-2` Full 15-game official `2026-08-26` MGR + ABS recount | done | `0043cafa` | `flagged.html` (§15a), `docs/verification-report.md` (§9) | All 15 games verified individually against `statsapi.mlb.com/api/v1.1/game/<pk>/feed/live`: **8** MGR used + **68** ABS (`21 S / 17 F` away, `15 S / 15 F` home; `usedFailed + remaining === 2` on all 30 team-sides). |
+| `PBP2-3` Row-by-row official check of all 10 non-ABS reviews on `2026-08-26` | done | `0043cafa` | `flagged.html` (§15b), `docs/verification-report.md` (§9) | Verified all 10 entries (`8` manager + `2` umpire) against `playByPlay`; confirmed `823180:57:p:MA` (`Ke'Bryan Hayes` `Sac Fly`, `isScoringEvent: true`, `playIndex: 12` → `1 run(s) at risk`). Total `8 + 2 + 68 = 78` entries matches live `/PBP2/reviews.html?date=2026-08-26`. |
+| `PBP2-4` Line-by-line code & upcoming 2027 schedule audit (`PBP2-F1`–`PBP2-F13`) | needs review (published on `flagged.html`) | `0043cafa` | `flagged.html` (§15c), `docs/verification-report.md` (§9) | Runtime code kept byte-identical to `LIVPBP@5c02527d`. Flagged `startTimeTBD: true` sentinel timestamps (`2027-02-19` `868344`/`868575`, `2027-03-25` `854131`/`853388`), `scoreboard.js:167` `sweepStatus()` missing `dateSeq`, `props.js:366` `Form` shift using `preSeason`, idle polling (`reviews-feed.js:494`, `game.js:950`), `823180:84` dual-review prose vs single `reviewDetails`, etc. |
+| `PBP2-5` Live `/PBP2/` parity verification & test suite re-run | done | `0043cafa` | — | Live checks across `/PBP2/reviews.html?date=2026-08-26`, `/PBP2/`, `/PBP2/index.html?date=2027-02-19`, `/PBP2/reviews.html?date=2027-02-19`, `/PBP2/index.html?date=2027-03-25`, `/PBP2/game.html?gamePk=823180&date=2026-08-26`. All 4 local test suites green. |
+| `PBP2-6` PR → `main`, merge, confirm Pages deploy, record result | in progress | `0043cafa` | `COORDINATION.md` | Opening PR after test verification; branch name `arena/0043cafa-pbp2` is fixed by Arena (`PBP2-F1`). |
+
+**Merge-conflict resolution log (`2026-12-07`, session `0043cafa`, commit `27bb348`):**
+- While this session was running its initial claim (`7bf896c`, pushed to `origin/arena/0043cafa-pbp2`), verbatim copy (`ebaf376`, local), and full 15-game StatsAPI verification, parallel sessions `fc4055dd` (PR #1), `409ace60` (PRs #2–#4), and `4a6cd680` (PR #5) merged the complete `LIVPBP@5c02527d` copy and `/PBP2/` adaptations to `origin/main` (`6f259d3`).
+- `git merge origin/main` hit 11 add/add or content conflicts (`.gitignore`, `404.html`, `COORDINATION.md`, `README.md`, `docs/verification-report.md`, `flagged.html`, `package.json`, `tests/README.md`, `tests/jsdom-render-test.mjs`, `tests/link-check.mjs`, `tests/props-provenance-test.mjs`). All runtime files (`assets/`, `index.html`, `game.html`, `reviews.html`, `server.mjs`, `tools/`, `tests/fixtures/`, `.github/workflows/`) auto-merged with zero conflicts because they were byte-identical.
+- **Resolution:** checked out `--theirs` (`origin/main` @ `6f259d3`) for all 11 conflicted files so **100% of parallel sessions' merged work was preserved with nothing discarded**, committed the merge (`27bb348`, no force-push), and added only additive, non-overlapping audit sections (`flagged.html` §15, `docs/verification-report.md` §9, and this `COORDINATION.md` section).
+
+**Checks & live-site verification (`2026-12-07`, session `0043cafa`):**
+
+| Check / URL | Result | Official source / evidence |
+|---|---|---|
+| `node tools/restoration-check.mjs` | **ALL CHECKS PASSED** | [`tools/restoration-check.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tools/restoration-check.mjs) |
+| `npm test` (`tools/smoke-test.mjs`) | **64 passed, 0 failed** | [`tools/smoke-test.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs) |
+| `node tests/run-all.mjs` | **syntax OK · 42 local refs OK · 8 bindings OK · 47/47 jsdom checks OK** | [`tests/run-all.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs) |
+| `node tests/props-provenance-test.mjs` | **5 passed, 0 failed** | [`tests/props-provenance-test.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tests/props-provenance-test.mjs) |
+| `flagged.html` source-link audit | **15 tables, 145 / 145 `<tbody> <tr>` rows carry `href="https?://..."`** (`missing: []`) | [`flagged.html`](https://snapquast73-boop.github.io/PBP2/flagged.html) |
+| Live `/PBP2/reviews.html?date=2026-08-26` | Matches official API & `LIVPBP`: 10 Reviews, 8 Challenges, 2 Umpire, 68 ABS, 1 Boundary, 0 Under review, 1 Runs at risk, 0 Scoring changes; 15 games, 78 tracked entries | [PBP2 reviews `2026-08-26`](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26) · [MLB schedule `2026-08-26`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26&hydrate=review) |
+| Live `/PBP2/game.html?gamePk=823180&date=2026-08-26` | CIN 10 (63-71) @ SF 9 (54-79), Oracle Park, W Santillan / L Dylan Smith / SV Pagán; linescore matches StatsAPI (`0 1 1 0 0 0 1 0 7` vs `0 2 0 0 2 2 0 3 0`) | [PBP2 game `823180`](https://snapquast73-boop.github.io/PBP2/game.html?gamePk=823180&date=2026-08-26) · [MLB linescore `823180`](https://statsapi.mlb.com/api/v1/game/823180/linescore) |
+| Live `/PBP2/` (`2026-12-07` offseason) | Empty state with backward jump to `Wed Oct 28, 2026` (0 games official) | [PBP2 home](https://snapquast73-boop.github.io/PBP2/) · [MLB schedule `2026-12-07`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-12-07) |
+| Live `/PBP2/index.html?date=2027-02-19` & `reviews.html?date=2027-02-19` | 17 scheduled games; `868344` & `868575` display `3:33 AM` (`startTimeTBD: true`, flagged `PBP2-F2`); `reviews.html` renders all-zero tiles + empty state | [PBP2 `2027-02-19`](https://snapquast73-boop.github.io/PBP2/index.html?date=2027-02-19) · [MLB schedule `2027-02-19`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2027-02-19&fields=dates,date,games,gamePk,gameDate,status,startTimeTBD) |
+| Live `/PBP2/index.html?date=2027-03-25` (Opening Day) | 14 scheduled games; `854131` (CLE@CHC) displays `4:33 AM` & `853388` (ATL@LAD) displays `6:33 AM` (`startTimeTBD: true`, flagged `PBP2-F2`) | [PBP2 `2027-03-25`](https://snapquast73-boop.github.io/PBP2/index.html?date=2027-03-25) · [MLB schedule `2027-03-25`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2027-03-25&fields=dates,date,games,gamePk,gameDate,status,startTimeTBD) |
+
+*Note:* Upstream `buffedlizard55-lab/MLB-Live-PBP` returned HTTP 404 on `2026-12-07` ([API check](https://api.github.com/repos/buffedlizard55-lab/MLB-Live-PBP)). `PBP2` holds 40 tracked files (identical file count to `LIVPBP@5c02527d`; flagged metadata note `PBP2-F11`).
+
+---
+
 ## Preserved LIVPBP board (verbatim, for provenance — do not edit)
 
 Repo: `snapquast73-boop/LIVPBP` · Site: https://snapquast73-boop.github.io/LIVPBP/
