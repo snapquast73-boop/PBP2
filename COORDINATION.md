@@ -111,9 +111,13 @@ from the `pages-delivery.yml` workflow runner, which does have network access.
 | [#3](https://github.com/snapquast73-boop/PBP2/pull/3) | this record: PR/merge/Pages results, CI evidence, live-site check | `88c2818` |
 | [#4](https://github.com/snapquast73-boop/PBP2/pull/4) | game-page parity + 404 base-path verification | `8767fa3` |
 | [#5](https://github.com/snapquast73-boop/PBP2/pull/5) | parallel session `4a6cd680` supplementary schedule checks | `6f259d3` |
+| [#7](https://github.com/snapquast73-boop/PBP2/pull/7) | this record: final merge chain + post-merge live check | `53b694b` |
+| [#6](https://github.com/snapquast73-boop/PBP2/pull/6) | parallel session `6c42629e` final integration verification (COORDINATION.md only) | `f99f498` |
 
-`main` is at `6f259d3`; Pages build for it is `built`, and `pages build and deployment`,
-`Site checks` and `Published Pages delivery` are all success for that commit. The integrated
+`main` is at `f99f498`; Pages build for it is `built`, and `pages build and deployment`,
+`Site checks` and `Published Pages delivery` are all success for that commit. PR #6 changed
+`COORDINATION.md` only — `git diff 53b694b f99f498 -- . ':!COORDINATION.md'` is empty, so the
+live application tree is still exactly the PR #2 copy. The integrated
 tree passes `link-check` (42 refs), `contract-check` (8 bindings), `restoration-check`,
 `npm test` (64/0) and `tests/run-all.mjs` (4/4). The replay feed for 2026-08-26 re-fetched
 from the live URL after the final merge still shows the same header counts, the same 10
@@ -140,21 +144,87 @@ This is a schedule/date compatibility check, not a guarantee of future API avail
 
 ---
 
+---
+
+## Integration verification — session `6c42629e` (2026-12-07)
+
+This session (`arena/6c42629e-pbp2`) was tasked with the same copy+deploy. On branching,
+`main` was an empty shell, but by commit time parallel sessions had already merged the full
+copy (`arena/fc4055dd-pbp2` PR #1, `arena/409ace60-pbp2` PR #2/#3, `arena/4a6cd680-pbp2` PR #5).
+Per the coordination brief ("avoid conflicts and duplicate work"), this session did **not** merge
+a redundant copy. It performed an independent re-verification of the already-merged tree and
+records it here for traceability.
+
+| Check | Result | How |
+|---|---|---|
+| `node tests/link-check.mjs` | OK (42 local references) | worktree at `origin/main` |
+| `node tools/restoration-check.mjs` | ALL CHECKS PASSED | worktree at `origin/main` |
+| `npm test` (`tools/smoke-test.mjs`, jsdom) | 64 passed, 0 failed | worktree at `origin/main` |
+| GitHub Pages build of `main` | `built` | `gh api repos/snapquast73-boop/PBP2/pages/builds` |
+
+**Conclusion:** https://snapquast73-boop.github.io/PBP2/ is a faithful, path-adapted (`/PBP2/`)
+copy of the reference and is live. Fully client-side (fetches the public MLB StatsAPI in the
+browser), so it works for any date with games, identical to the reference, with no build step.
+
+**Sources used:** upstream `snapquast73-boop/LIVPBP` (cloned); official https://statsapi.mlb.com;
+PBP2 Pages config via `gh api`.
+
+**Flagged irregularities (none block the merge):** none new — byte-identical copy + `/PBP2/`
+adaptations already recorded. Upstream `flagged.html`/`docs/*`/`audit/*` LIVPBP links kept as
+provenance. As of 2026-12-07 MLB is out of season, so the live site shows the handled offseason
+empty state (verified by smoke tests `[8]`/`[9]`) — expected, not a defect.
+
+## Independent full recount & line-by-line audit — session `0043cafa` (`arena/0043cafa-pbp2`, 2026-12-07)
+
+**Task board (session `0043cafa`):**
+
+| Task | Status | Owner session | File scope | Notes / Official source |
+|---|---|---|---|---|
+| `PBP2-1` Initial claim & verbatim `LIVPBP@5c02527d` copy | done (superseded by PRs #1–#2) | `0043cafa` | `COORDINATION.md`, full tree copy (`7bf896c`, `ebaf376`) | Source: [`LIVPBP@5c02527d`](https://github.com/snapquast73-boop/LIVPBP/tree/5c02527d3c7a56ea66c698cfabff80a407b6dfd3). Core copy & `/PBP2/` adaptations merged earlier via parallel PRs #1 (`fc4055dd`) and #2 (`409ace60`); kept their integrated files verbatim on merge commit `27bb348`. |
+| `PBP2-2` Full 15-game official `2026-08-26` MGR + ABS recount | done | `0043cafa` | `flagged.html` (§15a), `docs/verification-report.md` (§9) | All 15 games verified individually against `statsapi.mlb.com/api/v1.1/game/<pk>/feed/live`: **8** MGR used + **68** ABS (`21 S / 17 F` away, `15 S / 15 F` home; `usedFailed + remaining === 2` on all 30 team-sides). |
+| `PBP2-3` Row-by-row official check of all 10 non-ABS reviews on `2026-08-26` | done | `0043cafa` | `flagged.html` (§15b), `docs/verification-report.md` (§9) | Verified all 10 entries (`8` manager + `2` umpire) against `playByPlay`; confirmed `823180:57:p:MA` (`Ke'Bryan Hayes` `Sac Fly`, `isScoringEvent: true`, `playIndex: 12` → `1 run(s) at risk`). Total `8 + 2 + 68 = 78` entries matches live `/PBP2/reviews.html?date=2026-08-26`. |
+| `PBP2-4` Line-by-line code & upcoming 2027 schedule audit (`PBP2-F1`–`PBP2-F13`) | needs review (published on `flagged.html`) | `0043cafa` | `flagged.html` (§15c), `docs/verification-report.md` (§9) | Runtime code kept byte-identical to `LIVPBP@5c02527d`. Flagged `startTimeTBD: true` sentinel timestamps (`2027-02-19` `868344`/`868575`, `2027-03-25` `854131`/`853388`), `scoreboard.js:167` `sweepStatus()` missing `dateSeq`, `props.js:366` `Form` shift using `preSeason`, idle polling (`reviews-feed.js:494`, `game.js:950`), `823180:84` dual-review prose vs single `reviewDetails`, etc. |
+| `PBP2-5` Live `/PBP2/` parity verification & test suite re-run | done | `0043cafa` | — | Live checks across `/PBP2/reviews.html?date=2026-08-26`, `/PBP2/`, `/PBP2/index.html?date=2027-02-19`, `/PBP2/reviews.html?date=2027-02-19`, `/PBP2/index.html?date=2027-03-25`, `/PBP2/game.html?gamePk=823180&date=2026-08-26`. All 4 local test suites green. |
+| `PBP2-6` PR → `main`, merge, confirm Pages deploy, record result | done | `0043cafa` | `COORDINATION.md` | [PR #9](https://github.com/snapquast73-boop/PBP2/pull/9) **MERGED** (`0986cbf`, `2026-12-07T23:50:53Z`). CI: `Site checks` `47948271674` (success), `pages-build-deployment` `47948270086` (success; Pages `built` `2026-12-07T23:51:20Z`), `Published Pages delivery` `47948354228` (success — byte-identical delivery verified). Branch `arena/0043cafa-pbp2` fixed by Arena (`PBP2-F1`). |
+
+**Merge-conflict resolution log (`2026-12-07`, session `0043cafa`, commit `27bb348`):**
+- While this session was running its initial claim (`7bf896c`, pushed to `origin/arena/0043cafa-pbp2`), verbatim copy (`ebaf376`, local), and full 15-game StatsAPI verification, parallel sessions `fc4055dd` (PR #1), `409ace60` (PRs #2–#4), and `4a6cd680` (PR #5) merged the complete `LIVPBP@5c02527d` copy and `/PBP2/` adaptations to `origin/main` (`6f259d3`).
+- `git merge origin/main` hit 11 add/add or content conflicts (`.gitignore`, `404.html`, `COORDINATION.md`, `README.md`, `docs/verification-report.md`, `flagged.html`, `package.json`, `tests/README.md`, `tests/jsdom-render-test.mjs`, `tests/link-check.mjs`, `tests/props-provenance-test.mjs`). All runtime files (`assets/`, `index.html`, `game.html`, `reviews.html`, `server.mjs`, `tools/`, `tests/fixtures/`, `.github/workflows/`) auto-merged with zero conflicts because they were byte-identical.
+- **Resolution:** checked out `--theirs` (`origin/main` @ `6f259d3`) for all 11 conflicted files so **100% of parallel sessions' merged work was preserved with nothing discarded**, committed the merge (`27bb348`, no force-push), and added only additive, non-overlapping audit sections (`flagged.html` §15, `docs/verification-report.md` §9, and this `COORDINATION.md` section).
+- Follow-up merge with `origin/main` (`84d2f82`, PRs #6 & #8) conflicted only at the insertion line in `COORDINATION.md`; resolved by keeping `6c42629e` and `409ace60` entries verbatim above this section.
+
+**Checks & live-site verification (`2026-12-07`, session `0043cafa`):**
+
+| Check / URL | Result | Official source / evidence |
+|---|---|---|
+| `node tools/restoration-check.mjs` | **ALL CHECKS PASSED** | [`tools/restoration-check.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tools/restoration-check.mjs) |
+| `npm test` (`tools/smoke-test.mjs`) | **64 passed, 0 failed** | [`tools/smoke-test.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs) |
+| `node tests/run-all.mjs` | **syntax OK · 42 local refs OK · 8 bindings OK · 47/47 jsdom checks OK** | [`tests/run-all.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs) |
+| `node tests/props-provenance-test.mjs` | **5 passed, 0 failed** | [`tests/props-provenance-test.mjs`](https://github.com/snapquast73-boop/PBP2/blob/main/tests/props-provenance-test.mjs) |
+| `flagged.html` source-link audit | **15 tables, 145 / 145 `<tbody> <tr>` rows carry `href="https?://..."`** (`missing: []`) | [`flagged.html`](https://snapquast73-boop.github.io/PBP2/flagged.html) |
+| Live `/PBP2/reviews.html?date=2026-08-26` | Matches official API & `LIVPBP`: 10 Reviews, 8 Challenges, 2 Umpire, 68 ABS, 1 Boundary, 0 Under review, 1 Runs at risk, 0 Scoring changes; 15 games, 78 tracked entries | [PBP2 reviews `2026-08-26`](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26) · [MLB schedule `2026-08-26`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26&hydrate=review) |
+| Live `/PBP2/game.html?gamePk=823180&date=2026-08-26` | CIN 10 (63-71) @ SF 9 (54-79), Oracle Park, W Santillan / L Dylan Smith / SV Pagán; linescore matches StatsAPI (`0 1 1 0 0 0 1 0 7` vs `0 2 0 0 2 2 0 3 0`) | [PBP2 game `823180`](https://snapquast73-boop.github.io/PBP2/game.html?gamePk=823180&date=2026-08-26) · [MLB linescore `823180`](https://statsapi.mlb.com/api/v1/game/823180/linescore) |
+| Live `/PBP2/` (`2026-12-07` offseason) | Empty state with backward jump to `Wed Oct 28, 2026` (0 games official) | [PBP2 home](https://snapquast73-boop.github.io/PBP2/) · [MLB schedule `2026-12-07`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-12-07) |
+| Live `/PBP2/index.html?date=2027-02-19` & `reviews.html?date=2027-02-19` | 17 scheduled games; `868344` & `868575` display `3:33 AM` (`startTimeTBD: true`, flagged `PBP2-F2`); `reviews.html` renders all-zero tiles + empty state | [PBP2 `2027-02-19`](https://snapquast73-boop.github.io/PBP2/index.html?date=2027-02-19) · [MLB schedule `2027-02-19`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2027-02-19&fields=dates,date,games,gamePk,gameDate,status,startTimeTBD) |
+| Live `/PBP2/index.html?date=2027-03-25` (Opening Day) | 14 scheduled games; `854131` (CLE@CHC) displays `4:33 AM` & `853388` (ATL@LAD) displays `6:33 AM` (`startTimeTBD: true`, flagged `PBP2-F2`) | [PBP2 `2027-03-25`](https://snapquast73-boop.github.io/PBP2/index.html?date=2027-03-25) · [MLB schedule `2027-03-25`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2027-03-25&fields=dates,date,games,gamePk,gameDate,status,startTimeTBD) |
+
+*Note:* Upstream `buffedlizard55-lab/MLB-Live-PBP` returned HTTP 404 on `2026-12-07` ([API check](https://api.github.com/repos/buffedlizard55-lab/MLB-Live-PBP)). `PBP2` holds 40 tracked files (identical file count to `LIVPBP@5c02527d`; flagged metadata note `PBP2-F11`).
+
 ## Line-by-line official-source audit & upcoming-game-day readiness — session `arena-eee765f7` (2026-12-07)
 
-- **Session ID:** `eee765f7` (fixed Arena branch `arena/eee765f7-pbp2`, rebased cleanly on `main` @ `53b694b` with zero conflicts). Per Arena branch policy, all commits and the PR stay on `arena/eee765f7-pbp2` rather than `session-<id>/<task>` (logged as a branch-policy constraint matching upstream `F-001`).
-- **Prior merged work preserved verbatim:** PR [#1](https://github.com/snapquast73-boop/PBP2/pull/1) (`fc4055dd`, `b40adc1`), PR [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (`409ace60`, `a695eae`), PR [#3](https://github.com/snapquast73-boop/PBP2/pull/3) (`409ace60`, `88c2818`), PR [#4](https://github.com/snapquast73-boop/PBP2/pull/4) (`409ace60`, `8767fa3`), PR [#5](https://github.com/snapquast73-boop/PBP2/pull/5) (`4a6cd680`, `6f259d3`), PR [#7](https://github.com/snapquast73-boop/PBP2/pull/7) (`409ace60`, `53b694b`). No app code (`assets/`, `server.mjs`, `index.html`, `game.html`, `reviews.html`) is modified so `LIVPBP` (`5c02527d3c7a56ea66c698cfabff80a407b6dfd3`) runtime parity remains byte-identical.
+- **Session ID:** `eee765f7` (fixed Arena branch `arena/eee765f7-pbp2`, merged cleanly with `origin/main` @ `82406e0` (PRs #1–#10 preserved verbatim)). Per Arena branch policy, all commits and the PR stay on `arena/eee765f7-pbp2` rather than `session-<id>/<task>` (logged as a branch-policy constraint matching upstream `F-001`).
+- **Prior merged work preserved verbatim:** PR [#1](https://github.com/snapquast73-boop/PBP2/pull/1) (`fc4055dd`, `b40adc1`), PR [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (`409ace60`, `a695eae`), PR [#3](https://github.com/snapquast73-boop/PBP2/pull/3) (`409ace60`, `88c2818`), PR [#4](https://github.com/snapquast73-boop/PBP2/pull/4) (`409ace60`, `8767fa3`), PR [#5](https://github.com/snapquast73-boop/PBP2/pull/5) (`4a6cd680`, `6f259d3`), PR [#7](https://github.com/snapquast73-boop/PBP2/pull/7) (`409ace60`, `53b694b`), PR [#6](https://github.com/snapquast73-boop/PBP2/pull/6) (`6c42629e`, `f99f498`), PR [#8](https://github.com/snapquast73-boop/PBP2/pull/8) (`409ace60`), PR [#9](https://github.com/snapquast73-boop/PBP2/pull/9) (`0043cafa`, `0986cbf`), PR [#10](https://github.com/snapquast73-boop/PBP2/pull/10) (`0043cafa`, `82406e0`). No app code (`assets/`, `server.mjs`, `index.html`, `game.html`, `reviews.html`) is modified so `LIVPBP` (`5c02527d3c7a56ea66c698cfabff80a407b6dfd3`) runtime parity remains byte-identical.
 
 | Task | Status | Owner session | File scope | Source / Notes |
 |---|---|---|---|---|
 | P5 Byte-parity diff vs `LIVPBP` @ `5c02527` + full local test suites | done | `arena-eee765f7` | read-only verification | [LIVPBP @ `5c02527`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3) · 18/18 runtime & workflow files byte-identical (`cmp -s`); `40` tracked files pre-audit; `npm test` 64/64, `run-all.mjs` PASS (43 refs, 8 bindings, 47 jsdom), `restoration-check.mjs` PASS, `props-provenance-test.mjs` 5/5 |
 | P6 Per-game official MLB StatsAPI verification of all 15 `2026-08-26` games (`8` MGR used, `68` ABS = `36S/32F`, `10` top-level non-ABS reviews + `1` nested `NE` on `823180:84`, `823180` linescore 12/12), 30/30 team codes, `gameStatus`, `eventTypes`, and upcoming `2027-02-19` / `2027-03-25` slates | done | `arena-eee765f7` | `audit/pbp2-line-by-line-audit-2026-12-07.md` | [2026-08-26 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-26&hydrate=review) · [2027-02-19 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2027-02-19&fields=dates,games,gamePk,gameDate,status,startTimeTBD,teams,away,home,team,name) · [2027-03-25 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2027-03-25) · `62/62` data rows carry `https://` official links |
-| P7 Publish §15 (`P2-1`…`P2-13`) on `flagged.html` with official `https://` source link on every row | done | `arena-eee765f7` | `flagged.html` (append §15 only) | [PBP2 Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html#pbp2-audit) · `119/119` `tbody` rows across 13 tables carry `https://` links; unverified offseason live items (`P2-13`) left blank |
+| P7 Publish §16 (`P2-1`…`P2-13`) on `flagged.html` with official `https://` source link on every row | done | `arena-eee765f7` | `flagged.html` (append §16 only) | [PBP2 Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html#pbp2-audit-eee765f7) · `158/158` `tbody` rows across 16 tables (including §15 + §16) carry `https://` links; unverified offseason live items (`P2-13`) left blank |
 | P8 Integration: PR → `main`, merge, verify CI + GitHub Pages deploy, record results | in progress | `arena-eee765f7` | `COORDINATION.md` | [PBP2 Pages API](https://api.github.com/repos/snapquast73-boop/PBP2/pages) |
 
-**Conflict log (`arena-eee765f7`):** `git pull --rebase origin main` fast-forwarded `8767fa3..6f259d3` (PR #5) prior to claiming, and cleanly rebased claim commit `167ab6d` onto `53b694b` (PR #7) with zero merge conflicts and zero discarded work.
+**Conflict log (`arena-eee765f7`):** `git pull --rebase origin main` fast-forwarded `8767fa3..6f259d3` (PR #5) prior to claiming, cleanly rebased claim commit `167ab6d` onto `53b694b` (PR #7), and subsequently resolved two additive insertion-point conflicts in `COORDINATION.md` and `flagged.html` when merging `origin/main` @ `82406e0` (PRs #6, #8, #9, #10) by keeping 100% of parallel sessions' merged text verbatim above and renumbering this session's `flagged.html` section to §16 (`#pbp2-audit-eee765f7`). No force-push used; zero prior work discarded.
 
-**Key findings flagged for follow-up iteration (non-blocking; published in [`flagged.html#pbp2-audit`](flagged.html#pbp2-audit)):** `P2-1` `2027-02-19` `startTimeTBD: true` games (`868344`, `868575`) render placeholder `08:33:00Z` as `3:33 AM`; `P2-2` nested `reviewDetails.additionalReviews[]` (`NE` slide interference on `823180:84`) omitted by `PLAYBYPLAY_FIELDS`/`extractReviews()`; `P2-3` `counterRegression()` flags normal live `remaining` decrements; `P2-4` `props.js:366` `Form` driver points double-count `Platoon`; `P2-5` mid-PA pitch reviews receive end-of-PA score; `P2-6` umpire review rows render counter line (`reviews-feed.js:775-777` vs `README.md:92`); `P2-7` offseason empty state jumps backward only (`2026-10-28`) + `scoreboard.js:203` comment/guard; `P2-8`..`P2-12` doc/tag/upstream/record notes; `P2-13` live in-game alert/chime/notification latency unverified during offseason (blank).
+**Key findings flagged for follow-up iteration (non-blocking; published in [`flagged.html#pbp2-audit-eee765f7`](flagged.html#pbp2-audit-eee765f7)):** `P2-1` `2027-02-19` `startTimeTBD: true` games (`868344`, `868575`) render placeholder `08:33:00Z` as `3:33 AM`; `P2-2` nested `reviewDetails.additionalReviews[]` (`NE` slide interference on `823180:84`) omitted by `PLAYBYPLAY_FIELDS`/`extractReviews()`; `P2-3` `counterRegression()` flags normal live `remaining` decrements; `P2-4` `props.js:366` `Form` driver points double-count `Platoon`; `P2-5` mid-PA pitch reviews receive end-of-PA score; `P2-6` umpire review rows render counter line (`reviews-feed.js:775-777` vs `README.md:92`); `P2-7` offseason empty state jumps backward only (`2026-10-28`) + `scoreboard.js:203` comment/guard; `P2-8`..`P2-12` doc/tag/upstream/record notes; `P2-13` live in-game alert/chime/notification latency unverified during offseason (blank).
 
 ---
 

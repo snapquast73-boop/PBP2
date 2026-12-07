@@ -103,16 +103,16 @@ Directly inspected via `GET /api/v1/game/{gamePk}/playByPlay` and matched agains
 | --- | --- | --- | --- |
 | `npm ci` | `added 28 packages`, `0 vulnerabilities` | Clean lockfile install (`jsdom` importable) | [`package-lock.json`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/package-lock.json) |
 | `npm test` (`tools/smoke-test.mjs`) | `64 passed, 0 failed` | Review parser, scoreboard, game, props, replay feed, merge, assets, offseason, RR-01..04, deep links, AF-1..6, G-2..9 | [`tools/smoke-test.mjs`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/tools/smoke-test.mjs) |
-| `node tests/run-all.mjs` | `PASS` (4/4: syntax, `43` local refs, `8` bindings, `47` jsdom checks) | End-to-end static & fixture render checks (post-§15; `42` prior to adding this file) | [`tests/run-all.mjs`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/tests/run-all.mjs) |
+| `node tests/run-all.mjs` | `PASS` (4/4: syntax, `43` local refs, `8` bindings, `47` jsdom checks) | End-to-end static & fixture render checks (post-§16; `42` prior to adding this file) | [`tests/run-all.mjs`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/tests/run-all.mjs) |
 | `node tools/restoration-check.mjs` | `ALL CHECKS PASSED` | Local refs (incl. this audit file), JS `vm.Script` parse, `server.mjs` round-trip, `/.git/HEAD` -> `403`, `atBatIndex: 0` merge key | [`tools/restoration-check.mjs`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/tools/restoration-check.mjs) |
 | `node tests/props-provenance-test.mjs` | `5 passed, 0 failed` | Every `driver-table` row links official `statsapi.mlb.com`; U-6 disclosure; blank fallback | [`tests/props-provenance-test.mjs`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/tests/props-provenance-test.mjs) |
-| Table-row provenance scan (`flagged.html` + `audit` + `README.md`) | `flagged.html`: `119/119` `tbody` rows (13 tables); this audit doc: `62/62` data rows; `README.md`: `12/12` rows — `0` missing `https://` | Automated jsdom / markdown row-link scan | [`flagged.html`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/flagged.html) · [`README.md`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/README.md) |
+| Table-row provenance scan (`flagged.html` + `audit` + `README.md`) | `flagged.html`: `158/158` `tbody` rows (16 tables, incl. §15 + §16); this audit doc: `62/62` data rows; `README.md`: `12/12` rows — `0` missing `https://` | Automated jsdom / markdown row-link scan | [`flagged.html`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/flagged.html) · [`README.md`](https://github.com/snapquast73-boop/PBP2/blob/53b694bb7b770178fce602fc68dabd0fad323138/README.md) |
 
 ---
 
 ## 7. Flagged Irregularities & Unverified Items (`P2-1` … `P2-13`)
 
-All items below are published on [`flagged.html`](../flagged.html) (§15). Application runtime files were deliberately **left unchanged** to keep `PBP2` byte-identical to `LIVPBP` (`5c02527`) as the requested baseline copy for future iteration.
+All items below are published on [`flagged.html`](../flagged.html) (§16). Application runtime files were deliberately **left unchanged** to keep `PBP2` byte-identical to `LIVPBP` (`5c02527`) as the requested baseline copy for future iteration.
 
 | ID | File / Location | Confirmed value / observation | Irregularity | Status | Official source |
 | --- | --- | --- | --- | --- | --- |
