@@ -101,6 +101,28 @@ against the live URL and `curl` both fail with `ECONNRESET` here; the live pages
 retrieved with the agent's web-fetch tool instead. `tests/pages-delivery.mjs` still works
 from the `pages-delivery.yml` workflow runner, which does have network access.
 
+**Final state (2026-12-07, `arena-409ace60`).** The copy is live and complete. Merge chain on
+`main`, all merged without waiting for approval:
+
+| PR | Content | Merge commit |
+|---|---|---|
+| [#1](https://github.com/snapquast73-boop/PBP2/pull/1) | parallel session `fc4055dd` copy (no `/PBP2/` path adaptation) | `b40adc1` |
+| [#2](https://github.com/snapquast73-boop/PBP2/pull/2) | this session's copy + `/PBP2/` adaptations; conflict with #1 resolved by keeping the adapted files and preserving the other board verbatim | `a695eae` |
+| [#3](https://github.com/snapquast73-boop/PBP2/pull/3) | this record: PR/merge/Pages results, CI evidence, live-site check | `88c2818` |
+| [#4](https://github.com/snapquast73-boop/PBP2/pull/4) | game-page parity + 404 base-path verification | `8767fa3` |
+| [#5](https://github.com/snapquast73-boop/PBP2/pull/5) | parallel session `4a6cd680` supplementary schedule checks | `6f259d3` |
+
+`main` is at `6f259d3`; Pages build for it is `built`, and `pages build and deployment`,
+`Site checks` and `Published Pages delivery` are all success for that commit. The integrated
+tree passes `link-check` (42 refs), `contract-check` (8 bindings), `restoration-check`,
+`npm test` (64/0) and `tests/run-all.mjs` (4/4). The replay feed for 2026-08-26 re-fetched
+from the live URL after the final merge still shows the same header counts, the same 10
+entries and the same “15 game(s) … 78 tracked entries” footer, so the site is running for
+game days exactly like the LIVPBP reference.
+
+No new irregularities were introduced by the copy; everything unverified stays published on
+[`flagged.html`](flagged.html) with its source links, as required.
+
 ---
 
 ## Supplementary official-source check — session `arena/4a6cd680-pbp2` (2026-12-07)
