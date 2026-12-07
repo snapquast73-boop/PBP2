@@ -20,6 +20,17 @@
   </header>
 
   <main class="flagged-main">
+    <div class="flagged-intro" style="border:1px solid var(--border, #ccc); border-radius:8px; padding:12px 16px; margin-bottom:16px;">
+      <p style="margin:0">
+        <strong>📋 PBP2 copy (2026-12-07):</strong> this page is part of a verbatim copy of
+        <a href="https://github.com/snapquast73-boop/LIVPBP" target="_blank" rel="noopener">snapquast73-boop/LIVPBP</a>
+        (<code>main</code> @ <code>5c02527</code>) into
+        <a href="https://github.com/snapquast73-boop/PBP2" target="_blank" rel="noopener">snapquast73-boop/PBP2</a>,
+        adapted only for the <code>/PBP2/</code> Pages path. The verification tables below still cite the
+        <code>LIVPBP</code> repo and its commits as evidence — that is provenance, not a stale link.
+        See <a href="COORDINATION.md">COORDINATION.md</a> (PBP2 copy record) for details.
+      </p>
+    </div>
     <div class="flagged-intro">
       <h1 style="margin-top:0">Flagged for Review</h1>
       <p>
@@ -40,13 +51,10 @@
         cadences and feature set are unchanged.
       </p>
       <p>
-        <strong>PBP2 Copy (2026-12-07):</strong> this repository (<code>snapquast73-boop/PBP2</code>) is a
-        verified copy of
-        <a href="https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3" target="_blank" rel="noopener"><code>snapquast73-boop/LIVPBP@5c02527d</code></a>
-        (the published revision behind
-        <a href="https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26" target="_blank" rel="noopener"><code>LIVPBP/reviews.html?date=2026-08-26</code></a>).
-        Jump to <a href="#pbp2-audit"><strong>§15. PBP2 copy, live StatsAPI parity &amp; upcoming game-day audit</strong></a>
-        for the 2026-12-07 line-by-line review (<code>PBP2-001</code>…<code>PBP2-013</code>).
+        <strong>Live-readiness &amp; audit pass (session <code>bd815b0d</code>, 2026-12-07):</strong>
+        jump to <a href="#pbp2-audit-bd815b0d"><strong>§16. Targeted live-readiness fixes &amp; table-link audit</strong></a>
+        for fixes resolving <code>PBP2-001</code>…<code>PBP2-013</code> (including <code>startTimeTBD</code>,
+        <code>counterRegression</code>, <code>FeedLog.openStream</code>, <code>Props</code> Form points, and 18 added table source links).
       </p>
     </div>
 
@@ -979,193 +987,532 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
       RR-05 is answered by R2-3.
     </p>
 
-    <h2 id="pbp2-audit">15. PBP2 copy, live StatsAPI parity &amp; upcoming game-day audit (session <code>bd815b0d</code>, 2026-12-07)</h2>
-    <p style="color:var(--muted);font-size:13px">
-      All 40 tracked files from
-      <a href="https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3" target="_blank" rel="noopener"><code>snapquast73-boop/LIVPBP@5c02527d</code></a>
-      (Pages build <code>1391550299</code>) were copied verbatim into <code>snapquast73-boop/PBP2</code>
-      (with upstream <code>COORDINATION.md</code> archived at <a href="docs/livpbp-coordination-archive.md"><code>docs/livpbp-coordination-archive.md</code></a>),
-      reviewed line by line across all 4 core HTML pages, all 8 <code>assets/js/*.js</code> modules,
-      <code>server.mjs</code>, tests, workflows, and docs, and verified against live official MLB StatsAPI
-      responses on 2026-12-07 for both the reference historical date (<code>2026-08-26</code>) and upcoming
-      2027 game days (Spring Training opener <code>2027-02-19</code>).
+    <h2>15. PBP2 copy verification &amp; line-by-line independent audit (session <code>0043cafa</code>, 2026-12-07)</h2>
+    <p>
+      Independent verification performed against the official MLB StatsAPI (<code>statsapi.mlb.com</code>) and a
+      line-by-line inspection of all runtime client modules (<code>assets/js/*.js</code>), HTML pages,
+      <code>server.mjs</code>, tests, and workflows after copying
+      <a href="https://github.com/snapquast73-boop/LIVPBP/tree/5c02527d3c7a56ea66c698cfabff80a407b6dfd3" target="_blank" rel="noopener"><code>snapquast73-boop/LIVPBP@5c02527d</code></a>
+      into <code>snapquast73-boop/PBP2</code>. All runtime application code remains byte-identical to
+      <code>LIVPBP@5c02527d</code> (no behavioral changes were made during the copy); irregularities discovered
+      during this audit are published below for future iteration. Where no official source publishes a value, the
+      confirmed-value cell is left blank and never inferred.
     </p>
 
-    <h3>15a. Official MLB StatsAPI parity checks (2026-12-07)</h3>
-    <table class="verify">
+    <h3>15a. Full 15-game recount for reference date <code>2026-08-26</code> (8 MGR · 2 Umpire · 68 ABS = 78 entries)</h3>
+    <table class="flag-table">
       <thead>
-        <tr><th>#</th><th>Check / Item</th><th>Verified official value</th><th>Official source</th><th>Status</th></tr>
+        <tr>
+          <th>GamePk</th>
+          <th>Matchup &amp; Final</th>
+          <th>MGR (away / home: used, rem)</th>
+          <th>ABS away (S/F/rem)</th>
+          <th>ABS home (S/F/rem)</th>
+          <th>ABS total</th>
+          <th>Official source</th>
+        </tr>
       </thead>
       <tbody>
         <tr>
-          <td>P-1</td>
-          <td class="wrap"><code>2026-08-26</code> schedule &amp; review summary (all 15 games; 7 games with non-ABS reviews)</td>
-          <td class="wrap"><code>totalGames: 15</code>, <code>totalGamesInProgress: 0</code>. Baseline Replay Feed counters: 10 Reviews, 8 Challenges, 2 Umpire reviews, 68 ABS challenges, 1 Boundary call, 0 Under review, 1 Run at risk, 0 Scoring changes (78 tracked entries).</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-08-26&amp;hydrate=review" target="_blank" rel="noopener">statsapi schedule 2026-08-26</a> · <a href="https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26" target="_blank" rel="noopener">LIVPBP baseline</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>824234</code></td>
+          <td>TB 3 @ DET 0</td>
+          <td>0,1 / 0,1</td>
+          <td>3 / 1 / 1</td>
+          <td>1 / 1 / 1</td>
+          <td>6</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/824234/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 824234</a></td>
         </tr>
         <tr>
-          <td>P-2</td>
-          <td class="wrap"><code>823180</code> (CIN 10 @ SF 9, 2026-08-26) linescore &amp; ABS counters</td>
-          <td class="wrap">CIN <code>0 1 1 0 0 0 1 0 7</code> (R 10, H 15, E 0); SF <code>0 2 0 0 2 2 0 3 0</code> (R 9, H 12, E 2). Manager review: CIN 0 used / 1 left, SF 1 used / 0 left. ABS: CIN 4 succ / 0 fail / 2 left; SF 2 succ / 1 fail / 1 left.</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/linescore" target="_blank" rel="noopener">823180 linescore</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823180/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823180 counters</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>825039</code></td>
+          <td>CHC 0 @ AZ 2</td>
+          <td>0,1 / 0,1</td>
+          <td>1 / 2 / 0</td>
+          <td>1 / 1 / 1</td>
+          <td>5</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/825039/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 825039</a></td>
         </tr>
         <tr>
-          <td>P-3</td>
-          <td class="wrap"><code>823180</code> non-ABS reviews (<code>atBatIndex:57</code> &amp; <code>84</code>)</td>
-          <td class="wrap"><code>57</code>: <code>MA</code> (team 137 SF, <code>isOverturned:false</code>, score 3–6, 1 of 4 runners at <code>playIndex:12</code> has <code>isScoringEvent:true</code> → 1 run at risk). <code>84</code>: <code>NF</code> (<code>isOverturned:false</code>, score 10–9; plus <code>additionalReviews: [{reviewType:"NE", isOverturned:false}]</code> — see <code>PBP2-007</code>).</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">823180 playByPlay</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>823180</code></td>
+          <td>CIN 10 @ SF 9</td>
+          <td>0,1 / 1,0</td>
+          <td>4 / 0 / 2</td>
+          <td>2 / 1 / 1</td>
+          <td>7</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823180/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823180</a> · <a href="https://statsapi.mlb.com/api/v1/game/823180/linescore" target="_blank" rel="noopener">linescore</a></td>
         </tr>
         <tr>
-          <td>P-4</td>
-          <td class="wrap"><code>823506</code> (HOU 3 @ NYY 9, 2026-08-26) counters &amp; 3 non-ABS reviews</td>
-          <td class="wrap">Manager: HOU 1/0, NYY 1/0. ABS: HOU 1/1/1, NYY 2/1/1. Reviews: <code>atBatIndex:19 ev[5]</code> <code>NH</code> boundary (<code>false</code>, 1–2), <code>46 ev[4]</code> <code>MA</code> team 147 (<code>false</code>, 2–3), <code>56 ev[0]</code> <code>MA</code> team 117 (<code>false</code>, 3–3).</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823506/playByPlay" target="_blank" rel="noopener">823506 playByPlay</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823506 counters</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>823988</code></td>
+          <td>CLE 4 @ LAA 3</td>
+          <td>0,1 / 0,1</td>
+          <td>0 / 2 / 0</td>
+          <td>0 / 1 / 1</td>
+          <td>3</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823988/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823988</a></td>
         </tr>
         <tr>
-          <td>P-5</td>
-          <td class="wrap">Remaining 5 non-ABS reviews on <code>2026-08-26</code> (<code>823015</code>, <code>824963</code>, <code>824555</code>, <code>822692</code>, <code>823096</code>)</td>
-          <td class="wrap"><code>823015:34</code> <code>MF</code> team 138 (<code>false</code>, 7–1); <code>824963:34</code> <code>MF</code> team 133 (<code>true</code>, 3–2); <code>824555:2 ev[7]</code> <code>MA</code> team 145 (<code>true</code>, 0–0); <code>822692:47 ev[4]</code> <code>MA</code> team 120 (<code>false</code>, 4–1); <code>823096:36</code> <code>MF</code> team 136 (<code>false</code>, 6–0).</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823015/playByPlay" target="_blank" rel="noopener">823015</a> · <a href="https://statsapi.mlb.com/api/v1/game/824963/playByPlay" target="_blank" rel="noopener">824963</a> · <a href="https://statsapi.mlb.com/api/v1/game/824555/playByPlay" target="_blank" rel="noopener">824555</a> · <a href="https://statsapi.mlb.com/api/v1/game/822692/playByPlay" target="_blank" rel="noopener">822692</a> · <a href="https://statsapi.mlb.com/api/v1/game/823096/playByPlay" target="_blank" rel="noopener">823096</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>823255</code></td>
+          <td>PIT 0 @ SD 3</td>
+          <td>0,1 / 0,1</td>
+          <td>0 / 0 / 2</td>
+          <td>1 / 1 / 1</td>
+          <td>2</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823255/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823255</a></td>
         </tr>
         <tr>
-          <td>P-6</td>
-          <td class="wrap">Offseason date (<code>2026-12-07</code>), last completed slate, &amp; next upcoming slate</td>
-          <td class="wrap"><code>2026-12-07</code>: <code>totalGames: 0</code>. Most recent date with games: <code>2026-10-28</code> (1 game). Next upcoming date: <code>2027-02-19</code> (17 Spring Training / Exhibition games; Regular Season opens <code>2027-03-24</code> with 1 game, <code>2027-03-25</code> with 14 games).</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-12-07&amp;hydrate=review" target="_blank" rel="noopener">2026-12-07</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;startDate=2026-10-01&amp;endDate=2026-12-07&amp;fields=dates,date,totalGames" target="_blank" rel="noopener">recent range</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;startDate=2026-12-07&amp;endDate=2027-04-01&amp;fields=dates,date,totalGames" target="_blank" rel="noopener">2027 range</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>823096</code></td>
+          <td>PHI 6 @ SEA 0</td>
+          <td>0,1 / 1,0</td>
+          <td>1 / 1 / 1</td>
+          <td>2 / 2 / 0</td>
+          <td>6</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823096/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823096</a></td>
         </tr>
         <tr>
-          <td>P-7</td>
-          <td class="wrap">Static registries (all 30 MLB teams, <code>gameStatus</code> <code>M*</code>/<code>N*</code>/<code>IH</code> codes, <code>eventTypes</code> pending rulings)</td>
-          <td class="wrap">All 30 club IDs &amp; abbreviations match <code>TEAM_ABBR</code> in <code>assets/js/ui.js</code>. All review status codes match <code>FALLBACK_REASONS</code> in <code>assets/js/reviews.js</code> (<code>MX</code>/<code>NX</code> omit <code>reason</code>). <code>os_ruling_pending_primary</code> &amp; <code>os_ruling_pending_prior</code> confirmed.</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/teams?sportId=1&amp;fields=teams,id,name,abbreviation" target="_blank" rel="noopener">teams</a> · <a href="https://statsapi.mlb.com/api/v1/gameStatus" target="_blank" rel="noopener">gameStatus</a> · <a href="https://statsapi.mlb.com/api/v1/eventTypes" target="_blank" rel="noopener">eventTypes</a></td>
-          <td class="status-ok">Verified</td>
+          <td><code>823825</code></td>
+          <td>BOS 0 @ MIA 4</td>
+          <td>0,1 / 0,1</td>
+          <td>1 / 2 / 0</td>
+          <td>2 / 1 / 1</td>
+          <td>6</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823825/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823825</a></td>
+        </tr>
+        <tr>
+          <td><code>822692</code></td>
+          <td>COL 13 @ WSH 1</td>
+          <td>0,1 / 1,0</td>
+          <td>1 / 1 / 1</td>
+          <td>0 / 0 / 2</td>
+          <td>2</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/822692/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 822692</a></td>
+        </tr>
+        <tr>
+          <td><code>823506</code></td>
+          <td>HOU 3 @ NYY 9</td>
+          <td>1,0 / 1,0</td>
+          <td>1 / 1 / 1</td>
+          <td>2 / 1 / 1</td>
+          <td>5</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823506</a></td>
+        </tr>
+        <tr>
+          <td><code>822772</code></td>
+          <td>KC 0 @ TOR 3</td>
+          <td>0,1 / 0,1</td>
+          <td>0 / 1 / 1</td>
+          <td>1 / 2 / 0</td>
+          <td>4</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/822772/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 822772</a></td>
+        </tr>
+        <tr>
+          <td><code>823584</code></td>
+          <td>MIL 8 @ NYM 1</td>
+          <td>0,1 / 0,1</td>
+          <td>2 / 0 / 2</td>
+          <td>0 / 1 / 1</td>
+          <td>3</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823584/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823584</a></td>
+        </tr>
+        <tr>
+          <td><code>824878</code></td>
+          <td>LAD 5 @ ATL 6</td>
+          <td>0,1 / 0,1</td>
+          <td>0 / 2 / 0</td>
+          <td>2 / 1 / 1</td>
+          <td>5</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/824878/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 824878</a></td>
+        </tr>
+        <tr>
+          <td><code>824555</code></td>
+          <td>TEX 4 @ CWS 10</td>
+          <td>0,1 / 1,1</td>
+          <td>5 / 1 / 1</td>
+          <td>0 / 1 / 1</td>
+          <td>7</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/824555/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 824555</a></td>
+        </tr>
+        <tr>
+          <td><code>823015</code></td>
+          <td>BAL 8 @ STL 7</td>
+          <td>0,1 / 1,0</td>
+          <td>0 / 2 / 0</td>
+          <td>0 / 0 / 2</td>
+          <td>2</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823015/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 823015</a></td>
+        </tr>
+        <tr>
+          <td><code>824963</code></td>
+          <td>MIN 4 @ ATH 7</td>
+          <td>0,1 / 1,1</td>
+          <td>2 / 1 / 1</td>
+          <td>1 / 1 / 1</td>
+          <td>5</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/824963/feed/live?fields=gameData,review,absChallenges,away,home,used,remaining,usedSuccessful,usedFailed" target="_blank" rel="noopener">feed/live 824963</a></td>
+        </tr>
+        <tr>
+          <td><strong>Total</strong></td>
+          <td><strong>15 Final games</strong></td>
+          <td><strong>8 MGR used</strong></td>
+          <td><strong>21 S / 17 F</strong></td>
+          <td><strong>15 S / 15 F</strong></td>
+          <td><strong>68 ABS</strong></td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-08-26&amp;hydrate=review" target="_blank" rel="noopener">schedule 2026-08-26</a></td>
         </tr>
       </tbody>
     </table>
 
-    <h3>15b. Line-by-line irregularities, fixes &amp; items flagged for review (<code>PBP2-001</code>…<code>PBP2-013</code>)</h3>
+    <h3>15b. Verified non-ABS review events on <code>2026-08-26</code> (10 entries: 8 Manager Challenges + 2 Umpire Reviews)</h3>
+    <table class="flag-table">
+      <thead>
+        <tr>
+          <th>Entry key</th>
+          <th>Matchup &amp; Inning</th>
+          <th>Score after</th>
+          <th>Type / Challenger</th>
+          <th>Official ruling</th>
+          <th>Runs at risk / note</th>
+          <th>Official source</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>823015:34:p:MF</code></td>
+          <td>BAL @ STL · Top 4</td>
+          <td>7–1</td>
+          <td>Manager (<code>MF</code>) · STL (138)</td>
+          <td>Stands (0 left / 1 used)</td>
+          <td>0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823015/playByPlay" target="_blank" rel="noopener">playByPlay 823015</a></td>
+        </tr>
+        <tr>
+          <td><code>824963:34:p:MF</code></td>
+          <td>MIN @ ATH · Top 5</td>
+          <td>3–2</td>
+          <td>Manager (<code>MF</code>) · ATH (133)</td>
+          <td>Overturned (1 left / 1 used)</td>
+          <td>0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824963/playByPlay" target="_blank" rel="noopener">playByPlay 824963</a></td>
+        </tr>
+        <tr>
+          <td><code>824555:2:7:MA</code></td>
+          <td>TEX @ CWS · Top 1</td>
+          <td>0–0</td>
+          <td>Manager (<code>MA</code>) · CWS (145)</td>
+          <td>Overturned (1 left / 1 used)</td>
+          <td class="wrap">0 (Wyatt Langford vs Sean Burke; Corey Seager pickoff)</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824555/playByPlay" target="_blank" rel="noopener">playByPlay 824555</a></td>
+        </tr>
+        <tr>
+          <td><code>823506:19:5:NH</code></td>
+          <td>HOU @ NYY · Bot 2</td>
+          <td>1–2</td>
+          <td>Umpire boundary (<code>NH</code>)</td>
+          <td>Stands (not charged)</td>
+          <td class="wrap">0 (boundary call; displays <em>score impact pending</em>; see PBP2-F6)</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823506/playByPlay" target="_blank" rel="noopener">playByPlay 823506</a></td>
+        </tr>
+        <tr>
+          <td><code>823506:46:4:MA</code></td>
+          <td>HOU @ NYY · Bot 6</td>
+          <td>2–3</td>
+          <td>Manager (<code>MA</code>) · NYY (147)</td>
+          <td>Stands (0 left / 1 used)</td>
+          <td>0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823506/playByPlay" target="_blank" rel="noopener">playByPlay 823506</a></td>
+        </tr>
+        <tr>
+          <td><code>823506:56:0:MA</code></td>
+          <td>HOU @ NYY · Bot 7</td>
+          <td>3–3</td>
+          <td>Manager (<code>MA</code>) · HOU (117)</td>
+          <td>Stands (0 left / 1 used)</td>
+          <td>0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823506/playByPlay" target="_blank" rel="noopener">playByPlay 823506</a></td>
+        </tr>
+        <tr>
+          <td><code>822692:47:4:MA</code></td>
+          <td>COL @ WSH · Top 6</td>
+          <td>4–1</td>
+          <td>Manager (<code>MA</code>) · WSH (120)</td>
+          <td>Stands (0 left / 1 used)</td>
+          <td>0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/822692/playByPlay" target="_blank" rel="noopener">playByPlay 822692</a></td>
+        </tr>
+        <tr>
+          <td><code>823096:36:p:MF</code></td>
+          <td>PHI @ SEA · Bot 5</td>
+          <td>6–0</td>
+          <td>Manager (<code>MF</code>) · SEA (136)</td>
+          <td>Stands (0 left / 1 used)</td>
+          <td>0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823096/playByPlay" target="_blank" rel="noopener">playByPlay 823096</a></td>
+        </tr>
+        <tr>
+          <td><code>823180:57:p:MA</code></td>
+          <td>CIN @ SF · Top 7</td>
+          <td>3–6</td>
+          <td>Manager (<code>MA</code>) · SF (137)</td>
+          <td>Stands (0 left / 1 used)</td>
+          <td class="wrap">1 run at risk (Sac Fly; Ke'Bryan Hayes <code>isScoringEvent: true</code>, <code>playIndex: 12</code>)</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">playByPlay 823180</a></td>
+        </tr>
+        <tr>
+          <td><code>823180:84:p:NF</code></td>
+          <td>CIN @ SF · Top 9</td>
+          <td>10–9</td>
+          <td>Umpire (<code>NF</code>)</td>
+          <td>Stands (not charged)</td>
+          <td class="wrap">0 (prose cites 2 umpire reviews; API has 1 <code>reviewDetails</code>; see PBP2-F6, PBP2-F8)</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">playByPlay 823180</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>15c. Irregularities &amp; unverified items flagged during the PBP2 copy audit</h3>
+    <table class="flag-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>File / Scope</th>
+          <th>Finding</th>
+          <th>Confirmed official value</th>
+          <th>Source</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>PBP2-F1</td>
+          <td>Git workflow</td>
+          <td class="wrap">Arena fixes this session's branch name to <code>arena/0043cafa-pbp2</code> rather than the user's requested <code>session-&lt;id&gt;/&lt;task&gt;</code> convention.</td>
+          <td></td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/branches" target="_blank" rel="noopener">PBP2 branches</a></td>
+          <td class="status-flag">Flagged — platform constraint</td>
+        </tr>
+        <tr>
+          <td>PBP2-F2</td>
+          <td><code>assets/js/scoreboard.js</code> · <code>game.js</code></td>
+          <td class="wrap"><code>status.startTimeTBD</code> is requested in <code>assets/js/api.js</code> (lines 190, 254) but unchecked when rendering game times. Placeholder MLB UTC timestamps render as early-morning local times (e.g. <code>3:33 AM</code> EST on <code>2027-02-19</code>, <code>4:33 AM</code> / <code>6:33 AM</code> EDT on Opening Day <code>2027-03-25</code>) instead of <code>TBD</code>. Kept unchanged during copy to preserve parity with <code>LIVPBP</code>.</td>
+          <td class="wrap"><code>2027-02-19</code>: <code>868344</code> (CLE@CIN) &amp; <code>868575</code> (NOR@BOS) have <code>T08:33:00Z</code>, <code>startTimeTBD: true</code>; <code>2027-03-25</code>: <code>854131</code> (CLE@CHC, <code>T08:33:00Z</code>) &amp; <code>853388</code> (ATL@LAD, <code>T10:33:00Z</code>) have <code>startTimeTBD: true</code>.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-02-19&amp;fields=dates,date,games,gamePk,gameDate,status,startTimeTBD" target="_blank" rel="noopener">schedule 2027-02-19</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-03-25&amp;fields=dates,date,games,gamePk,gameDate,status,startTimeTBD" target="_blank" rel="noopener">schedule 2027-03-25</a></td>
+          <td class="status-flag">Flagged — upcoming game UX</td>
+        </tr>
+        <tr>
+          <td>PBP2-F3</td>
+          <td><code>assets/js/scoreboard.js:167</code></td>
+          <td class="wrap"><code>sweepStatus()</code> does not capture/check <code>state.dateSeq</code> or requested date across async resolution (unlike <code>fetchSchedule()</code> at lines 133, 138, 153 and <code>reviews-feed.js</code> <code>sweep()</code> at line 505), so an in-flight status sweep can update <code>state.reviewByPk</code> after switching dates during live play.</td>
+          <td></td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/scoreboard.js" target="_blank" rel="noopener">PBP2 scoreboard.js</a></td>
+          <td class="status-flag">Flagged — code defect</td>
+        </tr>
+        <tr>
+          <td>PBP2-F4</td>
+          <td><code>assets/js/scoreboard.js:203-210</code></td>
+          <td class="wrap">Stale comment at lines 203–204 says “previous 45 days” while line 210 queries <code>-180</code> days. On offseason dates (e.g. <code>2026-12-07</code>), the empty-state helper only links backward (<code>2026-10-28</code>), not forward to the next scheduled game day (<code>2027-02-19</code>).</td>
+          <td class="wrap">Latest past game: <code>2026-10-28</code>; next scheduled date: <code>2027-02-19</code> (17 games); Regular Season starts <code>2027-03-24</code> (1 game, <code>852583</code>) &amp; <code>2027-03-25</code> (14 games).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;startDate=2026-12-07&amp;endDate=2027-04-01&amp;fields=dates,date,totalGames" target="_blank" rel="noopener">schedule 2026-12-07..2027-04-01</a></td>
+          <td class="status-flag">Flagged — UX / comment drift</td>
+        </tr>
+        <tr>
+          <td>PBP2-F5</td>
+          <td><code>assets/js/reviews-feed.js:25,459,494</code> · <code>game.js:28,861,950</code></td>
+          <td class="wrap"><code>reviews-feed.js</code> <code>scan()</code> unconditionally reschedules <code>MLB.schedule(..., {ttl:0})</code> every <code>SCAN_MS</code> (250 ms) while visible, even on empty offseason, Preview, or finished historical dates (per-game <code>playByPlay</code> is still gated by <code>shouldFetch()</code>). Similarly, <code>game.js</code> calls <code>watchStatus()</code> every <code>STATUS_WATCH_MS</code> (125 ms) while visible even for Preview/Final games.</td>
+          <td></td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">PBP2 reviews-feed.js</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/game.js" target="_blank" rel="noopener">PBP2 game.js</a></td>
+          <td class="status-flag">Flagged — idle polling cadence</td>
+        </tr>
+        <tr>
+          <td>PBP2-F6</td>
+          <td><code>assets/js/reviews-feed.js:775-776</code></td>
+          <td class="wrap">Fallback <code>if (!counterText &amp;&amp; counterSummaryTitle) counterText = counterSummaryTitle;</code> displays the both-teams <code>Challenges left: …</code> line directly on uncharged umpire/boundary rows (e.g. <code>823506:19:5:NH</code>, <code>823180:84:p:NF</code>), contrasting with README text stating uncharged rows show no counter line. Kept identical to <code>LIVPBP@5c02527d</code>.</td>
+          <td class="wrap"><code>823506:19:5:NH</code> (Umpire boundary) and <code>823180:84:p:NF</code> (Umpire review) are uncharged.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/gameStatus" target="_blank" rel="noopener">MLB gameStatus</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">PBP2 reviews-feed.js</a></td>
+          <td class="status-flag">Flagged — README discrepancy</td>
+        </tr>
+        <tr>
+          <td>PBP2-F7</td>
+          <td><code>reviews.html:101</code> · <code>reviews-feed.js:215,613,634</code></td>
+          <td class="wrap">Footer text at <code>reviews.html:101</code> says finals are re-scanned “(at most every 30 seconds)”, while <code>finalGraceDelay()</code> (line 215) uses 1 s / 2.5 s / 15 s steps during the 30-minute grace window. Also, <code>entry.kind === 'pending'</code> is counted in the <code>All</code> tab badge (line 613) but skipped by <code>statsFor()</code> (line 634), so it appears in no summary tile.</td>
+          <td></td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/reviews.html" target="_blank" rel="noopener">PBP2 reviews.html</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">PBP2 reviews-feed.js</a></td>
+          <td class="status-flag">Flagged — copy / count drift</td>
+        </tr>
+        <tr>
+          <td>PBP2-F8</td>
+          <td>Official StatsAPI payload (<code>823180</code>)</td>
+          <td class="wrap">In <code>823180</code> (CIN @ SF, <code>2026-08-26</code>, Top 9, <code>atBatIndex: 84</code>), the official play description cites <em>two</em> umpire reviews (“play at 1st” and “slide interference”), whereas the official <code>playByPlay</code> attaches only one <code>reviewDetails</code> object (<code>reviewType: "NF"</code>). The client renders one row strictly from structured <code>reviewDetails</code> without inventing a second event.</td>
+          <td class="wrap">1 structured <code>reviewDetails</code> object (<code>reviewType: "NF"</code>, <code>isOverturned: false</code>, <code>inProgress: false</code>).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">playByPlay 823180</a></td>
+          <td class="status-flag">Flagged — upstream API prose vs structure</td>
+        </tr>
+        <tr>
+          <td>PBP2-F9</td>
+          <td><code>assets/js/props.js:165,324,356,366</code></td>
+          <td class="wrap">At line 366, the <code>Form</code> driver computes its displayed shift from <code>var before = preSeason;</code> instead of <code>var before = prob;</code>, folding the preceding <code>Platoon</code> shift (line 356) into the displayed <code>Form</code> row delta (final <code>prob</code> itself is unaffected). Helper <code>regress()</code> at line 165 is unused.</td>
+          <td></td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/props.js" target="_blank" rel="noopener">PBP2 props.js</a></td>
+          <td class="status-flag">Flagged — display calculation bug</td>
+        </tr>
+        <tr>
+          <td>PBP2-F10</td>
+          <td><code>assets/js/ui.js</code> · Exhibition slate</td>
+          <td class="wrap">Non-MLB exhibition opponent <code>Northeastern Huskies</code> (team ID <code>343</code>, game <code>868575</code> on <code>2027-02-19</code>) is outside the 30-club <code>TEAM_ABBR</code> table; <code>UI.abbr()</code> falls back to the first 3 letters (<code>NOR</code>).</td>
+          <td class="wrap">Team ID <code>343</code>, <code>Northeastern Huskies</code> (<code>gameType: "E"</code>, <code>868575</code> @ BOS).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-02-19" target="_blank" rel="noopener">schedule 2027-02-19</a></td>
+          <td class="status-flag">Flagged — exhibition fallback</td>
+        </tr>
+        <tr>
+          <td>PBP2-F11</td>
+          <td><code>README.md:33,36</code> · <code>COORDINATION.md</code></td>
+          <td class="wrap"><code>README.md</code> still includes <code>git reset --hard v1.0.0-stable-checkpoint</code>; that git tag exists on <code>LIVPBP</code> but was not created on <code>PBP2</code>. Separately, the earlier PBP2 copy note in <code>COORDINATION.md</code> states “all 43 files”, whereas <code>git ls-tree -r --name-only main</code> lists <strong>40</strong> tracked files in both <code>LIVPBP@5c02527d</code> and <code>PBP2</code>.</td>
+          <td class="wrap">40 tracked files in <code>LIVPBP@5c02527d</code> and <code>PBP2</code> <code>main</code>; 0 tags in <code>PBP2</code>.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/tags" target="_blank" rel="noopener">PBP2 tags</a> · <a href="https://github.com/snapquast73-boop/LIVPBP/tags" target="_blank" rel="noopener">LIVPBP tags</a></td>
+          <td class="status-flag">Flagged — copy metadata</td>
+        </tr>
+        <tr>
+          <td>PBP2-F12</td>
+          <td><code>flagged.html:953</code> (row <code>R2-9</code>)</td>
+          <td class="wrap">Preserved upstream row <code>R2-9</code> links to branch ref <code>LIVPBP/blob/arena/6e2a58d9-livpbp/assets/js/reviews.js</code> instead of <code>main</code> or an immutable commit SHA (could break if that branch is ever deleted).</td>
+          <td></td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/LIVPBP/blob/5c02527d3c7a56ea66c698cfabff80a407b6dfd3/assets/js/reviews.js" target="_blank" rel="noopener">LIVPBP@5c02527d reviews.js</a></td>
+          <td class="status-flag">Flagged — fragile branch link</td>
+        </tr>
+        <tr>
+          <td>PBP2-F13</td>
+          <td>Live alert runtime paths · original author repo</td>
+          <td class="wrap">During the offseason (<code>2026-12-07</code>, 0 live games), live in-progress review state flips, Web Audio raindrop chime playback, browser <code>Notification</code> popups, and live before/after score diffs cannot be observed against a real live MLB broadcast; they are covered only by deterministic fixture tests (<code>tools/smoke-test.mjs</code>, <code>tests/jsdom-render-test.mjs</code>). Upstream original author repo <code>buffedlizard55-lab/MLB-Live-PBP</code> re-checked on <code>2026-12-07</code> and still returns HTTP 404.</td>
+          <td></td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-12-07" target="_blank" rel="noopener">schedule 2026-12-07</a> · <a href="https://api.github.com/repos/buffedlizard55-lab/MLB-Live-PBP" target="_blank" rel="noopener">GitHub API 404 re-check</a></td>
+          <td class="status-unverified">Unverified (offseason / upstream 404)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 id="pbp2-audit-bd815b0d">16. Targeted live-readiness fixes &amp; independent verification pass (session <code>bd815b0d</code>, 2026-12-07)</h2>
+    <p style="color:var(--muted);font-size:13px">
+      Independent line-by-line review of all 4 core HTML pages, all 8 <code>assets/js/*.js</code> modules,
+      <code>server.mjs</code>, tests, workflows, and Markdown/HTML tables against live official MLB StatsAPI
+      responses (<code>2026-08-26</code>, <code>2026-12-07</code>, <code>2026-10-28</code>, <code>2027-02-19</code>,
+      <code>teams</code>, <code>gameStatus</code>, <code>eventTypes</code>). Merged cleanly atop PRs #1–#10
+      (<code>origin/main@82406e0</code>), preserving all prior parallel sessions' work verbatim (including §15 above).
+      This pass resolves several upcoming-game-day bugs surfaced here and in §15 while keeping historical output
+      on <code>reviews.html?date=2026-08-26</code> identical to <code>LIVPBP@5c02527d</code>.
+    </p>
     <table class="verify">
       <thead>
-        <tr><th>#</th><th>Item</th><th>Finding</th><th>Action / decision</th><th>Source</th><th>Status</th></tr>
+        <tr><th>#</th><th>Item</th><th>Finding</th><th>Action / decision</th><th>Official source</th><th>Status</th></tr>
       </thead>
       <tbody>
         <tr>
           <td>PBP2-001</td>
-          <td class="wrap">Branch naming convention</td>
-          <td class="wrap">Session brief requests <code>session-&lt;id&gt;/&lt;task&gt;</code>; the execution harness binds this session to fixed branch <code>arena/bd815b0d-pbp2</code>.</td>
-          <td class="wrap">All work committed to <code>arena/bd815b0d-pbp2</code> and merged to <code>main</code> via PR; documented in <code>COORDINATION.md</code>.</td>
+          <td class="wrap">Branch naming policy</td>
+          <td class="wrap">Session brief requests <code>session-&lt;id&gt;/&lt;task&gt;</code>; the execution harness binds this session to fixed branch <code>arena/bd815b0d-pbp2</code> (same restriction as §15 <code>PBP2-F1</code>).</td>
+          <td class="wrap">Committed on <code>arena/bd815b0d-pbp2</code> and merged via PR; logged in <code>COORDINATION.md</code>.</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/COORDINATION.md" target="_blank" rel="noopener">PBP2 COORDINATION.md</a></td>
           <td class="status-flag">Flagged — operational</td>
         </tr>
         <tr>
           <td>PBP2-002</td>
-          <td class="wrap">Repository &amp; GitHub Pages base paths</td>
-          <td class="wrap"><code>404.html</code> hardcoded <code>/LIVPBP/</code> in its dynamic <code>&lt;base href&gt;</code> script (breaking CSS/links on nested 404 paths under <code>/PBP2/</code>); <code>package.json</code>, <code>README.md</code>, and test files referenced <code>LIVPBP</code>. Also <code>tests/run-all.mjs</code> omitted <code>props-provenance-test.mjs</code>.</td>
-          <td class="wrap">Fixed: updated <code>404.html</code> base path to <code>/PBP2/</code>, updated <code>package.json</code>, <code>README.md</code>, and <code>tests/</code> links, and wired <code>props-provenance-test.mjs</code> into <code>tests/run-all.mjs</code>. Historical upstream commit links remain pointing to <code>LIVPBP</code>.</td>
-          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/404.html" target="_blank" rel="noopener">404.html</a> · <a href="https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3" target="_blank" rel="noopener">LIVPBP@5c02527d</a></td>
+          <td class="wrap"><code>props-provenance-test.mjs</code> omitted from <code>tests/run-all.mjs</code></td>
+          <td class="wrap"><code>404.html</code> base path and metadata URLs were already adapted on <code>main</code> (PR #2), while <code>tests/run-all.mjs</code> still omitted <code>tests/props-provenance-test.mjs</code> from CI runs.</td>
+          <td class="wrap">Fixed: registered <code>props-provenance-test.mjs</code> inside <code>tests/run-all.mjs</code>.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs" target="_blank" rel="noopener">tests/run-all.mjs</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-003</td>
           <td class="wrap"><code>Reviews.counterRegression</code> false alarm on normal lost live challenges</td>
-          <td class="wrap"><code>assets/js/reviews.js</code> flagged <code>n.remaining &lt; p.remaining</code> unconditionally. During live games, losing a manager challenge moves <code>used: 0→1, remaining: 1→0</code> and losing an ABS challenge moves <code>usedFailed: 0→1, remaining: 2→1</code>, which would flag every normal failed challenge as a regression irregularity.</td>
+          <td class="wrap"><code>assets/js/reviews.js</code> flagged <code>n.remaining &lt; p.remaining</code> unconditionally. In live MLB games, losing a manager challenge moves <code>used: 0→1, remaining: 1→0</code> and losing an ABS challenge moves <code>usedFailed: 0→1, remaining: 2→1</code>, which would spam false regression alerts on every normal failed challenge.</td>
           <td class="wrap">Fixed: always flag backwards moves on monotonic counters (<code>used</code>, <code>usedSuccessful</code>, <code>usedFailed</code>); only flag <code>remaining</code> dropping when neither <code>used</code> nor <code>usedFailed</code> increased. Regression check added in <code>tools/smoke-test.mjs</code> §[14].</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823180/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823180 counters</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews.js" target="_blank" rel="noopener">reviews.js</a></td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823180/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823180 counters</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823506 counters</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-004</td>
           <td class="wrap">Premature <code>EventSource</code> / <code>POST</code> requests on GitHub Pages</td>
-          <td class="wrap"><code>assets/js/feed-log.js</code> guarded <code>loadServer()</code> with <code>isStaticHost()</code> (<code>*.github.io</code>) but omitted that check in <code>openStream()</code> and <code>postNow()</code>, issuing a 404 SSE request before <code>loadLog()</code> resolved.</td>
-          <td class="wrap">Fixed: added <code>isStaticHost()</code> guard to <code>openStream()</code> and <code>postNow()</code>. Regression check added in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><code>assets/js/feed-log.js</code> guarded <code>loadServer()</code> with <code>isStaticHost()</code> (<code>*.github.io</code>) but omitted it in <code>openStream()</code> and <code>postNow()</code>, issuing a failing 404 SSE request on every page load before <code>loadLog()</code> resolved.</td>
+          <td class="wrap">Fixed: added <code>isStaticHost()</code> guards to <code>openStream()</code> and <code>postNow()</code>. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/feed-log.js" target="_blank" rel="noopener">feed-log.js</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-005</td>
-          <td class="wrap"><code>status.startTimeTBD</code> rendered placeholder <code>3:33 AM</code> on upcoming games</td>
-          <td class="wrap">Reproduced live on <code>LIVPBP/index.html?date=2027-02-19</code>: games <code>868344</code> (CLE @ CIN) and <code>868575</code> (NOR @ BOS) carry <code>status.startTimeTBD: true</code> with StatsAPI placeholder <code>2027-02-19T08:33:00Z</code>, which displayed as <code>3:33 AM</code> ET instead of <code>TBD</code>.</td>
-          <td class="wrap">Fixed in <code>assets/js/scoreboard.js</code> and <code>assets/js/game.js</code>: render <code>TBD</code> when <code>status.startTimeTBD === true</code>. Also added stale-date guards in <code>sweepStatus()</code> / <code>offerRecentDate()</code> and updated the <code>-180</code> day comment. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-02-19&amp;hydrate=review" target="_blank" rel="noopener">statsapi 2027-02-19</a> · <a href="https://snapquast73-boop.github.io/LIVPBP/index.html?date=2027-02-19" target="_blank" rel="noopener">LIVPBP 2027-02-19</a></td>
+          <td class="wrap"><code>status.startTimeTBD</code> placeholder timestamps rendered as fake early-AM times (resolves §15 <code>PBP2-F2</code>)</td>
+          <td class="wrap">Verified live on <code>2027-02-19</code> (<code>868344</code> CLE @ CIN, <code>868575</code> NOR @ BOS — placeholder <code>08:33:00Z</code> rendered as <code>3:33 AM</code> ET) and reported in §15 on <code>2027-03-25</code> (<code>854131</code>, <code>853388</code>).</td>
+          <td class="wrap">Fixed in <code>assets/js/scoreboard.js</code> and <code>assets/js/game.js</code>: render <code>TBD</code> whenever <code>status.startTimeTBD === true</code>. Also added stale-date <code>dateSeq</code> guards in <code>sweepStatus()</code> &amp; <code>offerRecentDate()</code> and updated the <code>-180</code> day comment. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-02-19&amp;hydrate=review" target="_blank" rel="noopener">statsapi 2027-02-19</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-03-25&amp;fields=dates,date,games,gamePk,gameDate,status,startTimeTBD" target="_blank" rel="noopener">statsapi 2027-03-25</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-006</td>
-          <td class="wrap"><code>Props.getForecast</code> Form driver double-counted Platoon delta</td>
-          <td class="wrap"><code>assets/js/props.js</code> set <code>var before = preSeason</code> instead of <code>var before = prob</code> before adding <code>formDelta</code>. Final <code>prob</code> was unaffected, but the displayed Form driver row points included the Platoon shift too.</td>
-          <td class="wrap">Fixed: changed to <code>var before = prob</code> so driver points telescope accurately to <code>probPct</code>. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><code>Props.getForecast</code> Form driver double-counted Platoon shift</td>
+          <td class="wrap"><code>assets/js/props.js</code> initialized <code>var before = preSeason</code> instead of <code>var before = prob</code> before adding <code>formDelta</code> (final <code>prob</code> unaffected, but displayed Form row <code>points</code> included the Platoon delta too).</td>
+          <td class="wrap">Fixed: changed to <code>var before = prob</code> so driver points telescope cleanly to <code>probPct</code>. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/props.js" target="_blank" rel="noopener">props.js</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-007</td>
-          <td class="wrap"><code>reviewDetails.additionalReviews[]</code> on multi-issue plays</td>
-          <td class="wrap">On <code>2026-08-26</code> game <code>823180</code> (CIN @ SF, Top 9, <code>atBatIndex: 84</code>), StatsAPI publishes primary <code>reviewType: "NF"</code> plus <code>additionalReviews: [{reviewType: "NE", isOverturned: false, inProgress: false}]</code> (slide interference). Neither <code>PLAYBYPLAY_FIELDS</code> nor <code>Reviews.extractReviews</code> reads <code>additionalReviews[]</code>. Both review clauses appear in <code>result.description</code>.</td>
-          <td class="wrap">Kept single-row extraction to preserve exact <code>LIVPBP</code> parity (<code>10 Reviews</code> on <code>2026-08-26</code>). Flagged for owner decision on whether future iterations should display secondary reviews as separate rows or chips.</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">823180 playByPlay (atBatIndex 84)</a></td>
+          <td class="wrap"><code>reviewDetails.additionalReviews[]</code> on multi-issue plays (<code>823180:84</code>)</td>
+          <td class="wrap">On <code>2026-08-26</code> game <code>823180</code> (CIN @ SF, Top 9, <code>atBatIndex: 84</code>), StatsAPI publishes primary <code>reviewType: "NF"</code> plus <code>additionalReviews: [{reviewType: "NE", isOverturned: false, inProgress: false}]</code>. Only top-level <code>reviewDetails</code> is extracted; both review clauses appear verbatim in <code>result.description</code>.</td>
+          <td class="wrap">Kept single-row extraction to preserve exact <code>LIVPBP</code> parity (<code>10 Reviews</code> on <code>2026-08-26</code>). Flagged for owner review on future multi-issue rendering.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">823180 playByPlay</a></td>
           <td class="status-flag">Flagged — needs review</td>
         </tr>
         <tr>
           <td>PBP2-008</td>
           <td class="wrap"><code>game.js</code> <code>watchStatus()</code> polled at 125 ms on <code>Final</code> &amp; <code>Preview</code> games</td>
-          <td class="wrap">Unlike <code>scoreboard.js</code> and <code>reviews-feed.js</code>, <code>game.js</code> ran its 125 ms (~8 req/s) <code>gameStatusLean</code> watcher even when viewing completed archived or far-future games.</td>
-          <td class="wrap">Fixed: skip <code>watchStatus()</code> once <code>state.feed</code> is loaded with <code>abstractGameState !== 'Live'</code>; ordinary <code>refresh()</code> keeps watching for <code>Preview → Live</code> and post-game updates. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap">Unlike <code>scoreboard.js</code> and <code>reviews-feed.js</code>, <code>game.js</code> kept polling <code>gameStatusLean</code> every 125 ms (~8 req/s) even on archived <code>Final</code> or future <code>Preview</code> games.</td>
+          <td class="wrap">Fixed: skip <code>watchStatus()</code> when <code>state.feed</code> is loaded with <code>abstractGameState !== 'Live'</code>; ordinary <code>refresh()</code> still watches <code>Preview</code>/<code>Final</code> transitions. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/game.js" target="_blank" rel="noopener">game.js</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-009</td>
-          <td class="wrap"><code>reviews-feed.js</code> 125 ms sweep passed unhydrated game object; <code>server.mjs</code> defensive guards</td>
-          <td class="wrap">(a) In <code>reviews-feed.js</code> <code>sweep()</code>, <code>MLB.slateStatus()</code> omits <code>teams</code>/<code>review</code>, so an immediate out-of-band review fetch temporarily produced blank matchup labels (<code>" @ "</code>) and <code>unknown</code> challenger side on desktop alerts until the next <code>scan()</code>. (b) In <code>server.mjs</code>, merging an entry without <code>review</code> onto one with <code>review.history</code> could throw <code>TypeError</code>; oversized POST destroyed socket without suppressing <code>end</code>; 404 fallback piped body on <code>HEAD</code>.</td>
-          <td class="wrap">Fixed: <code>sweep()</code> merges the hydrated <code>state.games</code> entry before calling <code>fetchGame()</code>; guarded <code>!e.review</code>, added <code>tooLarge</code> flag, and skipped body piping on <code>HEAD</code> in <code>server.mjs</code>.</td>
+          <td class="wrap"><code>reviews-feed.js</code> 125 ms <code>sweep()</code> unhydrated game &amp; <code>server.mjs</code> defensive guards</td>
+          <td class="wrap">(a) <code>reviews-feed.js</code> <code>sweep()</code> passed lean <code>slateStatus()</code> objects (lacking <code>teams</code>/<code>review</code>) to <code>fetchGame()</code>, temporarily causing blank <code>" @ "</code> matchup labels and <code>unknown</code> challenger side on desktop alerts until the next <code>scan()</code>. (b) In <code>server.mjs</code>, merging an entry without <code>review</code> onto one with <code>review.history</code> threw <code>TypeError</code>; oversized POST destroyed socket without suppressing <code>end</code>; 404 fallback piped body on <code>HEAD</code>.</td>
+          <td class="wrap">Fixed: <code>sweep()</code> merges the hydrated <code>state.games</code> entry before calling <code>fetchGame()</code>; added <code>!e.review</code> guard, <code>tooLarge</code> flag, and <code>HEAD</code> empty-body 404 response in <code>server.mjs</code> (verified live against local port).</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/server.mjs" target="_blank" rel="noopener">server.mjs</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-010</td>
           <td class="wrap"><code>reviews-feed.js</code> constant 250 ms schedule scan on idle/offseason/final slates</td>
-          <td class="wrap">When zero games are <code>Live</code> (e.g. offseason <code>2026-12-07</code> or completed historical dates), <code>reviews-feed.js</code> continues scheduling <code>scan()</code> every 250 ms (<code>SCAN_MS</code>). Per-game fetches are gated by <code>shouldFetch()</code>, so only the single <code>schedule</code> request repeats.</td>
-          <td class="wrap">Left at 250 ms to preserve exact <code>LIVPBP</code> cadence and test behavior; flagged for owner review in case a slower idle interval (like <code>scoreboard.js</code>'s 30 s) is desired to reduce client traffic to <code>statsapi.mlb.com</code>.</td>
+          <td class="wrap">When 0 games are <code>Live</code>, <code>reviews-feed.js</code> keeps scheduling <code>scan()</code> every 250 ms (per-game fetches remain gated by <code>shouldFetch()</code>).</td>
+          <td class="wrap">Kept at 250 ms for exact <code>LIVPBP</code> cadence parity; flagged for owner decision on adding an idle poll backoff.</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-12-07&amp;hydrate=review" target="_blank" rel="noopener">2026-12-07 schedule</a></td>
           <td class="status-flag">Flagged — needs review</td>
         </tr>
         <tr>
           <td>PBP2-011</td>
           <td class="wrap">Upstream <code>v1.0.0-stable-checkpoint</code> git tag absent in <code>PBP2</code></td>
-          <td class="wrap">The upstream <code>README.md</code> references tag <code>v1.0.0-stable-checkpoint</code> (commit <code>5a06fef</code> in <code>snapquast73-boop/LIVPBP</code>). As a fresh repository copy, <code>PBP2</code> does not carry that git tag.</td>
-          <td class="wrap">Documented in the <code>README.md</code> Copy &amp; Baseline Note and flagged here; tag not recreated unilaterally.</td>
+          <td class="wrap">Tag <code>v1.0.0-stable-checkpoint</code> exists on <code>LIVPBP</code> (<code>5a06fef</code>), not in <code>PBP2</code> (same as §15 <code>PBP2-F11</code>).</td>
+          <td class="wrap">Noted in <code>README.md</code> copy banner; tag not created unilaterally.</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/LIVPBP/tags" target="_blank" rel="noopener">LIVPBP tags</a> · <a href="https://github.com/snapquast73-boop/PBP2/tags" target="_blank" rel="noopener">PBP2 tags</a></td>
           <td class="status-flag">Flagged — needs review</td>
         </tr>
         <tr>
           <td>PBP2-012</td>
           <td class="wrap">18 table rows in <code>audit/reference-parity-2026-11-22.md</code> lacked clickable <code>https://</code> links</td>
-          <td class="wrap">Repo-wide table audit confirmed 106/106 rows in <code>flagged.html</code> and 100% of rows in other docs had explicit URLs, while 18/31 rows in <code>audit/reference-parity-2026-11-22.md</code> cited <code>uploaded README.md</code> / <code>reviews.html</code> as plain text only.</td>
-          <td class="wrap">Fixed: added verified <code>https://</code> source links to all 18 rows without changing any underlying audit text or findings.</td>
+          <td class="wrap">Repo-wide audit showed 18/31 Markdown table rows in <code>audit/reference-parity-2026-11-22.md</code> referenced <code>uploaded README.md</code> / <code>reviews.html</code> as plain text only.</td>
+          <td class="wrap">Fixed: added verified clickable <code>https://</code> source links to all 18 rows without changing any audit text or findings.</td>
           <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/audit/reference-parity-2026-11-22.md" target="_blank" rel="noopener">audit/reference-parity-2026-11-22.md</a></td>
           <td class="status-ok">Fixed</td>
         </tr>
         <tr>
           <td>PBP2-013</td>
           <td class="wrap">Mid-PA pitch-level review score attribution &amp; umpire-row counter summary fallback</td>
-          <td class="wrap">(a) <code>Reviews.extractReviews</code> reads <code>play.result.awayScore</code>/<code>homeScore</code> (end-of-PA score) for pitch-level events too; if a later pitch in the same PA scores a run (e.g. an ABS challenge mid-PA followed by a sacrifice fly), the row shows the end-of-PA score rather than blank. (b) On umpire/boundary reviews where no team is charged, <code>reviews-feed.js</code> falls back to displaying the both-teams summary text on the row (matching live <code>LIVPBP</code>).</td>
-          <td class="wrap">Kept unchanged to preserve exact <code>LIVPBP</code> visual parity on <code>reviews.html?date=2026-08-26</code>; flagged for owner review against <code>README.md</code> wording.</td>
+          <td class="wrap">(a) <code>Reviews.extractReviews</code> reads <code>play.result.awayScore</code>/<code>homeScore</code> (end-of-PA score) for pitch-level events too, even if a later pitch in the PA changes the score. (b) Uncharged umpire/boundary review rows display the both-teams summary text via fallback (matching live <code>LIVPBP</code>).</td>
+          <td class="wrap">Kept unchanged to preserve exact <code>LIVPBP</code> parity on <code>reviews.html?date=2026-08-26</code>; flagged for owner review against <code>README.md</code> wording.</td>
           <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">823180 playByPlay</a> · <a href="https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26" target="_blank" rel="noopener">LIVPBP 2026-08-26</a></td>
           <td class="status-flag">Flagged — needs review</td>
         </tr>
       </tbody>
     </table>
     <p style="color:var(--muted);font-size:13px">
-      Automated checks run on 2026-12-07 (post-edit): <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
+      Post-merge checks (session <code>bd815b0d</code>, 2026-12-07): <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
       <code>npm test</code> → 69 passed, 0 failed (incl. 5 new regression checks in §[14]) ·
-      <code>node tests/run-all.mjs</code> → syntax OK · 42 local refs OK · 8 bindings OK · 47/47 jsdom · 5/5 props provenance ·
-      repo-wide table-link audit → 0 rows missing <code>http(s)://</code> links across all HTML and non-archive Markdown tables.
+      <code>node tests/run-all.mjs</code> → syntax OK · link-check OK · contract-check OK · 47/47 jsdom · 5/5 props provenance ·
+      <code>server.mjs</code> HEAD 404 empty body + missing-<code>review</code> history merge verified.
     </p>
 
   </main>

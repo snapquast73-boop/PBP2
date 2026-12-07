@@ -1,18 +1,26 @@
-# ⚾ MLB Live PBP (`PBP2`) — Live MLB Scoreboard & Play-by-Play
+# ⚾ MLB Live PBP — Live MLB Scoreboard & Play-by-Play
 
-> ### 📋 **COPY & BASELINE NOTE (2026-12-07)** 📋
-> This repository (`snapquast73-boop/PBP2`) is a verified copy of
-> [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP) at commit
-> [`5c02527d`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3)
-> (the published revision behind
-> [`snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26`](https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26),
-> Pages build `1391550299`), intended as an independent working baseline for future iterations and
-> upcoming MLB game days (2027 Spring Training begins `2027-02-19` per the official MLB schedule).
-> - Live site: **[snapquast73-boop.github.io/PBP2](https://snapquast73-boop.github.io/PBP2/)**
->   (Replay Feed example: [`reviews.html?date=2026-08-26`](https://snapquast73-boop.github.io/PBP2/reviews.html?date=2026-08-26))
-> - Flagged items & line-by-line verification: **[⚑ Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html)** (§15 covers the `PBP2` copy audit `PBP2-001`…`PBP2-013`)
-> - Upstream `LIVPBP` task board archived verbatim at [`docs/livpbp-coordination-archive.md`](docs/livpbp-coordination-archive.md); active `PBP2` task board is [`COORDINATION.md`](COORDINATION.md).
-> - Note: the upstream `v1.0.0-stable-checkpoint` git tag lives on `snapquast73-boop/LIVPBP` (`5a06fef`), not in this repository (see `flagged.html` `PBP2-011`).
+> ### 📋 **PBP2 COPY NOTE (2026-12-07)** 📋
+> This repository (`snapquast73-boop/PBP2`) is a **working copy** of
+> [`snapquast73-boop/LIVPBP`](https://github.com/snapquast73-boop/LIVPBP) — the best-working
+> site so far — created so the site can be iterated on without touching the original.
+> The entire `LIVPBP` tree (`main` @ `5c02527`) was copied verbatim, then adapted for this
+> repo's GitHub Pages project path (`/PBP2/`): `package.json` homepage, the `404.html`
+> base-path logic, the test-harness URLs (`tests/jsdom-render-test.mjs`,
+> `tests/props-provenance-test.mjs`), `tests/README.md` links, and the live-demo links below.
+> No application code (`assets/`, `server.mjs`, page HTML) was changed in the initial copy
+> (PRs #1–#2). A subsequent audit pass (session `bd815b0d`, see
+> [`flagged.html` §16](https://snapquast73-boop.github.io/PBP2/flagged.html#pbp2-audit-bd815b0d))
+> applied targeted, parity-preserving live-readiness fixes (`counterRegression` on lost live
+> challenges, `startTimeTBD` rendering `TBD`, `FeedLog` `isStaticHost()` guards, `sweep()`
+> game hydration, `game.js` idle `watchStatus`, `props.js` Form driver points, `server.mjs`
+> defensive guards, and `props-provenance-test.mjs` in `tests/run-all.mjs`) without altering
+> historical replay output (`reviews.html?date=2026-08-26`). Historical records
+> (`flagged.html`, `docs/`, `audit/`, `COORDINATION.md`) still reference the `LIVPBP` repo
+> and its commits as evidence — that is intentional provenance, not a stale link.
+> Note: upstream tag `v1.0.0-stable-checkpoint` lives on `snapquast73-boop/LIVPBP` (`5a06fef`), not in `PBP2`.
+> Live site: <https://snapquast73-boop.github.io/PBP2/> · Source site:
+> <https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26>
 
 > ### ♻️ **RESTORATION NOTE (2026-11-20)** ♻️
 > This repository was uploaded incomplete: the three HTML pages referenced a stylesheet and nine
@@ -179,9 +187,9 @@ mlb.com uses, re-implemented from scratch in vanilla HTML/CSS/JS.
   host, or even `file://`).
 
 > **Live demo:** [snapquast73-boop.github.io/PBP2](https://snapquast73-boop.github.io/PBP2/)
-> (Copied 2026-12-07 from [`snapquast73-boop/LIVPBP@5c02527d`](https://github.com/snapquast73-boop/LIVPBP/commit/5c02527d3c7a56ea66c698cfabff80a407b6dfd3),
-> originally restored 2026-11-20 after the upstream repo went 404 — see `flagged.html`
-> and `COORDINATION.md` for the verification log and flagged irregularities.)
+> (Restored 2026-11-20: the original author's repo linked here previously is
+> no longer on GitHub — see `flagged.html` items F-002/F-008 and
+> `COORDINATION.md` for the restoration log and flagged irregularities.)
 
 ---
 
