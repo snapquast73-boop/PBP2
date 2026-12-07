@@ -168,9 +168,12 @@
     if (state.sweepInFlight) return;
     if (document.hidden) return;
     if (!state.games.some(isLive)) return;
+    var sweepSeq = state.dateSeq;
+    var sweepDate = state.date;
     state.sweepInFlight = true;
-    MLB.slateStatus(state.date)
+    MLB.slateStatus(sweepDate)
       .then(function (payload) {
+        if (sweepSeq !== state.dateSeq || sweepDate !== state.date) return;
         var games = flattenGames(payload);
         var changed = false;
         games.forEach(function (g) {
@@ -200,23 +203,30 @@
       .then(function () { state.sweepInFlight = false; });
   }
 
-  /* One request, cached 5 min: the latest date in the previous 45 days with
-   * games.  45 days rather than a few days because the MLB calendar has gaps
-   * (All-Star break, the end of the season) where a short window finds nothing
-   * and the visitor is left with an empty scoreboard. */
+  /* One request, cached 5 min: the latest date in the previous 180 days with
+   * games.  180 days covers the offseason gap as well as the All-Star break so
+   * the visitor always gets a link to the latest completed slate instead of a
+   * dead-end empty scoreboard. */
   function offerRecentDate() {
     if (state.lastGameDate !== undefined || state.lookingForRecent) return;
+    var reqSeq = state.dateSeq;
+    var reqDate = state.date;
     state.lookingForRecent = true;
-    var from = MLB.shiftISODate(state.date, -180);
-    MLB.scheduleRange(from, state.date)
+    var from = MLB.shiftISODate(reqDate, -180);
+    MLB.scheduleRange(from, reqDate)
       .then(function (payload) {
+        if (reqSeq !== state.dateSeq || reqDate !== state.date) return;
         var dates = ((payload && payload.dates) || []).filter(function (d) {
           return d && d.totalGames > 0;
         });
         state.lastGameDate = dates.length ? dates[dates.length - 1].date : null;
       })
-      .catch(function () { state.lastGameDate = null; })
+      .catch(function () {
+        if (reqSeq !== state.dateSeq || reqDate !== state.date) return;
+        state.lastGameDate = null;
+      })
       .then(function () {
+        if (reqSeq !== state.dateSeq || reqDate !== state.date) return;
         state.lookingForRecent = false;
         if (state.lastGameDate) render();
       });
@@ -274,8 +284,10 @@
       }
       if (typeof outs === 'number') metaBits.push(outs + ' out' + (outs === 1 ? '' : 's'));
     }
+    var timeTBD = !!(game.status && game.status.startTimeTBD);
+    var timeLabel = timeTBD ? 'TBD' : (MLB.formatGameTime(game.gameDate) || 'TBD');
     if (!meta.live && !meta.final) {
-      metaBits.push(MLB.formatGameTime(game.gameDate) || 'TBD');
+      metaBits.push(timeLabel);
     }
     if (game.venue && game.venue.name) metaBits.push(game.venue.name);
     if (game.seriesGameNumber && game.gamesInSeries) {
@@ -305,7 +317,7 @@
       '<a class="' + classList.join(' ') + '" href="game.html?gamePk=' + encodeURIComponent(game.gamePk) + '&date=' + encodeURIComponent(state.date) + '">' +
         '<div class="card-top">' +
           '<span class="card-status ' + meta.cls + '">' + UI.esc(statusText) + '</span>' +
-          '<span>' + UI.esc(MLB.formatGameTime(game.gameDate)) + '</span>' +
+          '<span>' + UI.esc(timeTBD ? 'TBD' : MLB.formatGameTime(game.gameDate)) + '</span>' +
         '</div>' +
         teamRow(away, awayScore, game) +
         teamRow(home, homeScore, game) +

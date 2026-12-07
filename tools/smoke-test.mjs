@@ -1229,6 +1229,154 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
   dom.window.close();
 }
 
+console.log('\n[14] PBP2 live-readiness regression checks (PBP2-003..008)');
+{
+  const dom = await boot('reviews.html', { beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 400));
+  const R = dom.window.Reviews;
+
+  await check('PBP2-003: counterRegression ignores normal lost manager & ABS challenges', () => {
+    assert(R.counterRegression(
+      { away: { used: 0, remaining: 1 }, home: { used: 0, remaining: 1 } },
+      { away: { used: 1, remaining: 0 }, home: { used: 0, remaining: 1 } }
+    ) === null, 'lost manager challenge must not flag regression');
+
+    assert(R.counterRegression(
+      { abs: { away: { usedSuccessful: 0, usedFailed: 0, remaining: 2 }, home: { usedSuccessful: 0, usedFailed: 0, remaining: 2 } } },
+      { abs: { away: { usedSuccessful: 0, usedFailed: 1, remaining: 1 }, home: { usedSuccessful: 1, usedFailed: 0, remaining: 2 } } }
+    ) === null, 'lost/won ABS challenge must not flag regression');
+
+    const unexplained = R.counterRegression(
+      { away: { used: 0, remaining: 2 } },
+      { away: { used: 0, remaining: 1 } }
+    );
+    assert(Array.isArray(unexplained) && unexplained.length === 1,
+      'unexplained remaining drop must still flag regression: ' + JSON.stringify(unexplained));
+  });
+
+  await check('PBP2-005: scoreboard renders TBD when status.startTimeTBD is true', async () => {
+    const tbdFetch = (url) => {
+      const u = String(url);
+      if (u.includes('/schedule?')) {
+        return Promise.resolve({
+          ok: true, status: 200, headers: { get: () => null },
+          json: async () => ({
+            totalGames: 1,
+            dates: [{
+              date: '2027-02-19',
+              games: [{
+                gamePk: 868344,
+                gameDate: '2027-02-19T08:33:00Z',
+                status: { abstractGameState: 'Preview', detailedState: 'Scheduled', statusCode: 'S', startTimeTBD: true },
+                teams: {
+                  away: { team: { id: 114, name: 'Cleveland Guardians', abbreviation: 'CLE' }, leagueRecord: { wins: 0, losses: 0 } },
+                  home: { team: { id: 113, name: 'Cincinnati Reds', abbreviation: 'CIN' }, leagueRecord: { wins: 0, losses: 0 } },
+                },
+                venue: { name: 'Goodyear Ballpark' },
+              }],
+            }],
+          }),
+        });
+      }
+      return routeFetch(url);
+    };
+    const sbDom = await boot('index.html', { query: '?date=2027-02-19', fetchImpl: tbdFetch, beforeParse(w) { w.localStorage.clear(); } });
+    await new Promise((r) => setTimeout(r, 400));
+    const cardText = text(sbDom.window.document.getElementById('game-list'));
+    assert(cardText.includes('TBD'), 'expected TBD on startTimeTBD card, got: ' + cardText);
+    assert(!/3:33|8:33/.test(cardText), 'placeholder 08:33:00Z time must not render: ' + cardText);
+    sbDom.window.close();
+  });
+
+  await check('PBP2-006: Props form driver points reflect only form shift (not platoon)', async () => {
+    const propsFetch = (url) => {
+      const u = String(url);
+      if (u.includes('/people/1001/stats')) {
+        return Promise.resolve({
+          ok: true, status: 200, headers: { get: () => null },
+          json: async () => ({
+            stats: [
+              { type: { displayName: 'season' }, splits: [{ stat: { avg: '.260', atBats: 400, hits: 104, plateAppearances: 440 } }] },
+              { type: { displayName: 'statSplits' }, splits: [{ split: { code: 'vr' }, stat: { avg: '.340', atBats: 250, hits: 85 } }] },
+              { type: { displayName: 'gameLog' }, splits: [
+                { date: '2026-08-24', stat: { atBats: 4, hits: 2 } },
+                { date: '2026-08-25', stat: { atBats: 4, hits: 2 } },
+              ] },
+            ],
+          }),
+        });
+      }
+      if (u.includes('/people/2002/stats')) {
+        return Promise.resolve({
+          ok: true, status: 200, headers: { get: () => null },
+          json: async () => ({
+            stats: [
+              { type: { displayName: 'season' }, splits: [{ stat: { avg: '.250', battersFaced: 400 } }] },
+              { type: { displayName: 'statSplits' }, splits: [{ split: { code: 'vl' }, stat: { avg: '.320', battersFaced: 200 } }] },
+            ],
+          }),
+        });
+      }
+      return routeFetch(url);
+    };
+    const gDom = await boot('game.html', { query: '?gamePk=824638&date=2026-08-26', fetchImpl: propsFetch, beforeParse(w) { w.localStorage.clear(); } });
+    try {
+      await new Promise((r) => setTimeout(r, 350));
+      const fc = await gDom.window.Props.getForecast({
+        batterId: 1001, pitcherId: 2002, batterHand: 'L', pitcherHand: 'R', season: 2026, gameDate: '2026-08-26',
+      });
+      const plat = fc.drivers.find((d) => d.key === 'platoon').points;
+      const form = fc.drivers.find((d) => d.key === 'form').points;
+      const deltaSum = fc.drivers.filter((d) => d.key !== 'season').reduce((s, d) => s + d.points, 0);
+      assert(plat > 0 && form > 0, `expected positive platoon and form deltas: plat=${plat} form=${form}`);
+      assert(Math.abs(form) <= 4.001, `form points exceeded FORM_CAP (platoon leaked into form): form=${form} plat=${plat}`);
+      assert(Math.abs((fc.seasonProb * 100 + deltaSum) - fc.probPct) < 0.05,
+        `driver points must telescope to probability: season=${fc.seasonProb * 100} deltaSum=${deltaSum} probPct=${fc.probPct}`);
+    } finally {
+      gDom.window.close();
+    }
+  });
+
+  await check('PBP2-004: FeedLog.openStream skips EventSource on github.io hosts', async () => {
+    let constructed = 0;
+    const staticDom = new JSDOM('<!doctype html><html><body></body></html>', {
+      url: 'https://snapquast73-boop.github.io/PBP2/index.html',
+      runScripts: 'dangerously',
+    });
+    try {
+      staticDom.window.EventSource = class { constructor() { constructed++; } };
+      const code = await fs.readFile(path.join(ROOT, 'assets/js/feed-log.js'), 'utf8');
+      staticDom.window.eval(code);
+      const es = staticDom.window.FeedLog.openStream('2026-08-26');
+      assert(es === null && constructed === 0, 'openStream must not open EventSource on github.io');
+    } finally {
+      staticDom.window.close();
+    }
+  });
+
+  await check('PBP2-008: game.html watchStatus skips lean status polling on Final games', async () => {
+    let leanCalls = 0;
+    const finalFetch = (url) => {
+      const u = String(url);
+      if (u.includes('fields=gamePk,gameData,status')) {
+        leanCalls++;
+      }
+      return routeFetch(url);
+    };
+    const fDom = await boot('game.html', { query: '?gamePk=824638&date=2026-08-28', fetchImpl: finalFetch, beforeParse(w) { w.localStorage.clear(); } });
+    try {
+      await new Promise((r) => setTimeout(r, 450));
+      const afterLoad = leanCalls;
+      await new Promise((r) => setTimeout(r, 450));
+      assert(leanCalls === afterLoad, `expected 0 lean polls after Final feed loads, got ${leanCalls - afterLoad}`);
+    } finally {
+      fDom.window.close();
+    }
+  });
+
+  dom.window.close();
+}
+
 function __setDate(dom) {
   const picker = dom.window.document.getElementById('date-picker');
   if (picker) {

@@ -363,7 +363,7 @@
       }
 
       /* ---- recent form */
-      var before = preSeason;
+      var before = prob;
       var form = formFromGameLog(batterBlocks, ctx.gameDate);
       if (form) {
         var seasonRate = Number(batterSeason && batterSeason.avg) || LEAGUE_HIT_RATE;

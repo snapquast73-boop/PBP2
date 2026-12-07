@@ -517,8 +517,11 @@
         if (prev !== nextKey) {
           state.statusByPk[g.gamePk] = nextKey;
           if (review) {
-            /* Out-of-band fetch: don't wait for the current scan to finish. */
-            fetchGame(g).then(function (result) {
+            /* Out-of-band fetch: merge the hydrated slate entry (teams/gameDate/review
+             * counters) because slateStatus omits those fields, then fetch immediately. */
+            var hydrated = state.games.find(function (x) { return x.gamePk === g.gamePk; });
+            var target = hydrated ? Object.assign({}, hydrated, { status: g.status }) : g;
+            fetchGame(target).then(function (result) {
               if (sweepSeq !== state.dateSeq || sweepDate !== state.date) return;
               ingestGame(result, sweepSeq, sweepDate);
               persist(sweepSeq, sweepDate);

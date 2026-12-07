@@ -137,7 +137,7 @@ function mergeFeedLogPayloads(existing, incoming, dateStr) {
         matchupLabel: e.matchupLabel || prev.matchupLabel || null,
       };
       // For scoring change: preserve longer history if present
-      if (prev.review && prev.review.history && (!e.review.history || e.review.history.length < prev.review.history.length)) {
+      if (prev.review && prev.review.history && (!e.review || !e.review.history || e.review.history.length < prev.review.history.length)) {
         mergedEntry.review.history = prev.review.history;
       }
       entryMap.set(k, mergedEntry);
@@ -353,16 +353,20 @@ const server = http.createServer((req, res) => {
   // POST /api/feed-log or /api/log
   if ((pathname === '/api/feed-log' || pathname === '/api/log') && req.method === 'POST') {
     let body = '';
+    let tooLarge = false;
     req.setEncoding('utf8');
     req.on('data', (chunk) => {
+      if (tooLarge) return;
       body += chunk;
       if (body.length > 50 * 1024 * 1024) { // 50MB protection
+        tooLarge = true;
         res.writeHead(413, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Payload too large' }));
         req.destroy();
       }
     });
     req.on('end', () => {
+      if (tooLarge) return;
       try {
         const payload = JSON.parse(body);
         if (!payload || typeof payload !== 'object' || payload.v !== 1 || !payload.date || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) {
@@ -442,7 +446,11 @@ const server = http.createServer((req, res) => {
           'Content-Type': 'text/html; charset=utf-8',
           'Access-Control-Allow-Origin': '*',
         });
-        fs.createReadStream(notFoundPath).pipe(res);
+        if (req.method === 'HEAD') {
+          res.end();
+        } else {
+          fs.createReadStream(notFoundPath).pipe(res);
+        }
       } else {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('404 Not Found');
