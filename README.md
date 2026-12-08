@@ -10,7 +10,7 @@
 > `tests/props-provenance-test.mjs`), `tests/README.md` links, and the live-demo links below.
 > No application code (`assets/`, `server.mjs`, page HTML) was changed in the initial copy
 > (PRs #1–#2). A subsequent audit pass (session `bd815b0d`, see
-> [`flagged.html` §16](https://snapquast73-boop.github.io/PBP2/flagged.html#pbp2-audit-bd815b0d))
+> [`flagged.html` §17](https://snapquast73-boop.github.io/PBP2/flagged.html#pbp2-audit-bd815b0d))
 > applied targeted, parity-preserving live-readiness fixes (`counterRegression` on lost live
 > challenges, `startTimeTBD` rendering `TBD`, `FeedLog` `isStaticHost()` guards, `sweep()`
 > game hydration, `game.js` idle `watchStatus`, `props.js` Form driver points, `server.mjs`
