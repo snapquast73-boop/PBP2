@@ -50,6 +50,12 @@
         from the live StatsAPI. The pages, class names, element ids, globals, endpoints, polling
         cadences and feature set are unchanged.
       </p>
+      <p>
+        <strong>Live-readiness &amp; audit pass (session <code>bd815b0d</code>, 2026-12-07):</strong>
+        jump to <a href="#pbp2-audit-bd815b0d"><strong>§17. Targeted live-readiness fixes &amp; table-link audit</strong></a>
+        for fixes resolving <code>PBP2-001</code>…<code>PBP2-013</code> (including <code>startTimeTBD</code>,
+        <code>counterRegression</code>, <code>FeedLog.openStream</code>, <code>Props</code> Form points, and 18 added table source links).
+      </p>
     </div>
 
     <h2>1. Verified against official sources</h2>
@@ -1502,6 +1508,134 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
         </tr>
       </tbody>
     </table>
+
+    <h2 id="pbp2-audit-bd815b0d">17. Targeted live-readiness fixes &amp; independent verification pass (session <code>bd815b0d</code>, 2026-12-07)</h2>
+    <p style="color:var(--muted);font-size:13px">
+      Independent line-by-line review of all 4 core HTML pages, all 8 <code>assets/js/*.js</code> modules,
+      <code>server.mjs</code>, tests, workflows, and Markdown/HTML tables against live official MLB StatsAPI
+      responses (<code>2026-08-26</code>, <code>2026-12-07</code>, <code>2026-10-28</code>, <code>2027-02-19</code>,
+      <code>teams</code>, <code>gameStatus</code>, <code>eventTypes</code>). Merged cleanly atop PRs #1–#10
+      (<code>origin/main@82406e0</code>), preserving all prior parallel sessions' work verbatim (including §15 above).
+      This pass resolves several upcoming-game-day bugs surfaced here and in §15 while keeping historical output
+      on <code>reviews.html?date=2026-08-26</code> identical to <code>LIVPBP@5c02527d</code>.
+    </p>
+    <table class="verify">
+      <thead>
+        <tr><th>#</th><th>Item</th><th>Finding</th><th>Action / decision</th><th>Official source</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>PBP2-001</td>
+          <td class="wrap">Branch naming policy</td>
+          <td class="wrap">Session brief requests <code>session-&lt;id&gt;/&lt;task&gt;</code>; the execution harness binds this session to fixed branch <code>arena/bd815b0d-pbp2</code> (same restriction as §15 <code>PBP2-F1</code>).</td>
+          <td class="wrap">Committed on <code>arena/bd815b0d-pbp2</code> and merged via PR; logged in <code>COORDINATION.md</code>.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/COORDINATION.md" target="_blank" rel="noopener">PBP2 COORDINATION.md</a></td>
+          <td class="status-flag">Flagged — operational</td>
+        </tr>
+        <tr>
+          <td>PBP2-002</td>
+          <td class="wrap"><code>props-provenance-test.mjs</code> omitted from <code>tests/run-all.mjs</code></td>
+          <td class="wrap"><code>404.html</code> base path and metadata URLs were already adapted on <code>main</code> (PR #2), while <code>tests/run-all.mjs</code> still omitted <code>tests/props-provenance-test.mjs</code> from CI runs.</td>
+          <td class="wrap">Fixed: registered <code>props-provenance-test.mjs</code> inside <code>tests/run-all.mjs</code>.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs" target="_blank" rel="noopener">tests/run-all.mjs</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-003</td>
+          <td class="wrap"><code>Reviews.counterRegression</code> false alarm on normal lost live challenges</td>
+          <td class="wrap"><code>assets/js/reviews.js</code> flagged <code>n.remaining &lt; p.remaining</code> unconditionally. In live MLB games, losing a manager challenge moves <code>used: 0→1, remaining: 1→0</code> and losing an ABS challenge moves <code>usedFailed: 0→1, remaining: 2→1</code>, which would spam false regression alerts on every normal failed challenge.</td>
+          <td class="wrap">Fixed: always flag backwards moves on monotonic counters (<code>used</code>, <code>usedSuccessful</code>, <code>usedFailed</code>); only flag <code>remaining</code> dropping when neither <code>used</code> nor <code>usedFailed</code> increased. Regression check added in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823180/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823180 counters</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=gameData,review,absChallenges,hasChallenges,away,home,used,usedSuccessful,usedFailed,remaining" target="_blank" rel="noopener">823506 counters</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-004</td>
+          <td class="wrap">Premature <code>EventSource</code> / <code>POST</code> requests on GitHub Pages</td>
+          <td class="wrap"><code>assets/js/feed-log.js</code> guarded <code>loadServer()</code> with <code>isStaticHost()</code> (<code>*.github.io</code>) but omitted it in <code>openStream()</code> and <code>postNow()</code>, issuing a failing 404 SSE request on every page load before <code>loadLog()</code> resolved.</td>
+          <td class="wrap">Fixed: added <code>isStaticHost()</code> guards to <code>openStream()</code> and <code>postNow()</code>. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/feed-log.js" target="_blank" rel="noopener">feed-log.js</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-005</td>
+          <td class="wrap"><code>status.startTimeTBD</code> placeholder timestamps rendered as fake early-AM times (resolves §15 <code>PBP2-F2</code>)</td>
+          <td class="wrap">Verified live on <code>2027-02-19</code> (<code>868344</code> CLE @ CIN, <code>868575</code> NOR @ BOS — placeholder <code>08:33:00Z</code> rendered as <code>3:33 AM</code> ET) and reported in §15 on <code>2027-03-25</code> (<code>854131</code>, <code>853388</code>).</td>
+          <td class="wrap">Fixed in <code>assets/js/scoreboard.js</code> and <code>assets/js/game.js</code>: render <code>TBD</code> whenever <code>status.startTimeTBD === true</code>. Also added stale-date <code>dateSeq</code> guards in <code>sweepStatus()</code> &amp; <code>offerRecentDate()</code> and updated the <code>-180</code> day comment. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-02-19&amp;hydrate=review" target="_blank" rel="noopener">statsapi 2027-02-19</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2027-03-25&amp;fields=dates,date,games,gamePk,gameDate,status,startTimeTBD" target="_blank" rel="noopener">statsapi 2027-03-25</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-006</td>
+          <td class="wrap"><code>Props.getForecast</code> Form driver double-counted Platoon shift</td>
+          <td class="wrap"><code>assets/js/props.js</code> initialized <code>var before = preSeason</code> instead of <code>var before = prob</code> before adding <code>formDelta</code> (final <code>prob</code> unaffected, but displayed Form row <code>points</code> included the Platoon delta too).</td>
+          <td class="wrap">Fixed: changed to <code>var before = prob</code> so driver points telescope cleanly to <code>probPct</code>. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/props.js" target="_blank" rel="noopener">props.js</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-007</td>
+          <td class="wrap"><code>reviewDetails.additionalReviews[]</code> on multi-issue plays (<code>823180:84</code>)</td>
+          <td class="wrap">On <code>2026-08-26</code> game <code>823180</code> (CIN @ SF, Top 9, <code>atBatIndex: 84</code>), StatsAPI publishes primary <code>reviewType: "NF"</code> plus <code>additionalReviews: [{reviewType: "NE", isOverturned: false, inProgress: false}]</code>. Only top-level <code>reviewDetails</code> is extracted; both review clauses appear verbatim in <code>result.description</code>.</td>
+          <td class="wrap">Kept single-row extraction to preserve exact <code>LIVPBP</code> parity (<code>10 Reviews</code> on <code>2026-08-26</code>). Flagged for owner review on future multi-issue rendering.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">823180 playByPlay</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>PBP2-008</td>
+          <td class="wrap"><code>game.js</code> <code>watchStatus()</code> polled at 125 ms on <code>Final</code> &amp; <code>Preview</code> games</td>
+          <td class="wrap">Unlike <code>scoreboard.js</code> and <code>reviews-feed.js</code>, <code>game.js</code> kept polling <code>gameStatusLean</code> every 125 ms (~8 req/s) even on archived <code>Final</code> or future <code>Preview</code> games.</td>
+          <td class="wrap">Fixed: skip <code>watchStatus()</code> when <code>state.feed</code> is loaded with <code>abstractGameState !== 'Live'</code>; ordinary <code>refresh()</code> still watches <code>Preview</code>/<code>Final</code> transitions. Regression check in <code>tools/smoke-test.mjs</code> §[14].</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/game.js" target="_blank" rel="noopener">game.js</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-009</td>
+          <td class="wrap"><code>reviews-feed.js</code> 125 ms <code>sweep()</code> unhydrated game &amp; <code>server.mjs</code> defensive guards</td>
+          <td class="wrap">(a) <code>reviews-feed.js</code> <code>sweep()</code> passed lean <code>slateStatus()</code> objects (lacking <code>teams</code>/<code>review</code>) to <code>fetchGame()</code>, temporarily causing blank <code>" @ "</code> matchup labels and <code>unknown</code> challenger side on desktop alerts until the next <code>scan()</code>. (b) In <code>server.mjs</code>, merging an entry without <code>review</code> onto one with <code>review.history</code> threw <code>TypeError</code>; oversized POST destroyed socket without suppressing <code>end</code>; 404 fallback piped body on <code>HEAD</code>.</td>
+          <td class="wrap">Fixed: <code>sweep()</code> merges the hydrated <code>state.games</code> entry before calling <code>fetchGame()</code>; added <code>!e.review</code> guard, <code>tooLarge</code> flag, and <code>HEAD</code> empty-body 404 response in <code>server.mjs</code> (verified live against local port).</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/server.mjs" target="_blank" rel="noopener">server.mjs</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-010</td>
+          <td class="wrap"><code>reviews-feed.js</code> constant 250 ms schedule scan on idle/offseason/final slates</td>
+          <td class="wrap">When 0 games are <code>Live</code>, <code>reviews-feed.js</code> keeps scheduling <code>scan()</code> every 250 ms (per-game fetches remain gated by <code>shouldFetch()</code>).</td>
+          <td class="wrap">Kept at 250 ms for exact <code>LIVPBP</code> cadence parity; flagged for owner decision on adding an idle poll backoff.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-12-07&amp;hydrate=review" target="_blank" rel="noopener">2026-12-07 schedule</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>PBP2-011</td>
+          <td class="wrap">Upstream <code>v1.0.0-stable-checkpoint</code> git tag absent in <code>PBP2</code></td>
+          <td class="wrap">Tag <code>v1.0.0-stable-checkpoint</code> exists on <code>LIVPBP</code> (<code>5a06fef</code>), not in <code>PBP2</code> (same as §15 <code>PBP2-F11</code>).</td>
+          <td class="wrap">Noted in <code>README.md</code> copy banner; tag not created unilaterally.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/LIVPBP/tags" target="_blank" rel="noopener">LIVPBP tags</a> · <a href="https://github.com/snapquast73-boop/PBP2/tags" target="_blank" rel="noopener">PBP2 tags</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>PBP2-012</td>
+          <td class="wrap">18 table rows in <code>audit/reference-parity-2026-11-22.md</code> lacked clickable <code>https://</code> links</td>
+          <td class="wrap">Repo-wide audit showed 18/31 Markdown table rows in <code>audit/reference-parity-2026-11-22.md</code> referenced <code>uploaded README.md</code> / <code>reviews.html</code> as plain text only.</td>
+          <td class="wrap">Fixed: added verified clickable <code>https://</code> source links to all 18 rows without changing any audit text or findings.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/audit/reference-parity-2026-11-22.md" target="_blank" rel="noopener">audit/reference-parity-2026-11-22.md</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>PBP2-013</td>
+          <td class="wrap">Mid-PA pitch-level review score attribution &amp; umpire-row counter summary fallback</td>
+          <td class="wrap">(a) <code>Reviews.extractReviews</code> reads <code>play.result.awayScore</code>/<code>homeScore</code> (end-of-PA score) for pitch-level events too, even if a later pitch in the PA changes the score. (b) Uncharged umpire/boundary review rows display the both-teams summary text via fallback (matching live <code>LIVPBP</code>).</td>
+          <td class="wrap">Kept unchanged to preserve exact <code>LIVPBP</code> parity on <code>reviews.html?date=2026-08-26</code>; flagged for owner review against <code>README.md</code> wording.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823180/playByPlay" target="_blank" rel="noopener">823180 playByPlay</a> · <a href="https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26" target="_blank" rel="noopener">LIVPBP 2026-08-26</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="color:var(--muted);font-size:13px">
+      Post-merge checks (session <code>bd815b0d</code>, 2026-12-07): <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
+      <code>npm test</code> → 69 passed, 0 failed (incl. 5 new regression checks in §[14]) ·
+      <code>node tests/run-all.mjs</code> → syntax OK · link-check OK · contract-check OK · 47/47 jsdom · 5/5 props provenance ·
+      <code>server.mjs</code> HEAD 404 empty body + missing-<code>review</code> history merge verified.
+    </p>
 
   </main>
 

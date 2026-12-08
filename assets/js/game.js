@@ -203,13 +203,15 @@
       '</div>';
     }
 
+    var timeTBD = !!status.startTimeTBD;
+    var firstPitchLabel = timeTBD ? 'TBD' : MLB.formatGameTime(feed.gameData.datetime && feed.gameData.datetime.dateTime);
     var centerBits = ['<div class="status-main ' + meta.cls + '">' + UI.esc(meta.label) + '</div>'];
     if (meta.live && ls.currentInning) {
       centerBits.push('<div class="status-sub">' + UI.esc((ls.inningState || '') + ' ' + ls.currentInning) + '</div>');
     } else if (meta.final) {
       centerBits.push('<div class="status-sub">Final</div>');
     } else if (status.detailedState) {
-      centerBits.push('<div class="status-sub">' + UI.esc(MLB.formatGameTime(feed.gameData.datetime && feed.gameData.datetime.dateTime)) + '</div>');
+      centerBits.push('<div class="status-sub">' + UI.esc(firstPitchLabel || 'TBD') + '</div>');
     }
 
     $('header-away').innerHTML = sideBlock(away);
@@ -227,7 +229,9 @@
       metaBits.push('Game ' + feed.gameData.game.seriesGameNumber + ' of ' + feed.gameData.game.gamesInSeries);
     }
     if (feed.gameData.datetime && feed.gameData.datetime.dateTime) {
-      metaBits.push('🕒 ' + new Date(feed.gameData.datetime.dateTime).toLocaleString());
+      metaBits.push('🕒 ' + (timeTBD
+        ? ((feed.gameData.datetime.officialDate || '') + ' (time TBD)').trim()
+        : new Date(feed.gameData.datetime.dateTime).toLocaleString()));
     }
     $('header-meta').innerHTML = metaBits.map(function (b) { return '<span>' + UI.esc(b) + '</span>'; }).join('');
 
@@ -251,9 +255,13 @@
     var last = lastCompletedPlay(feed);
 
     if (!status.live && !status.final) {
+      var rawStatus = feed.gameData.status || {};
+      var pitchTime = rawStatus.startTimeTBD
+        ? 'TBD'
+        : (MLB.formatGameTime(feed.gameData.datetime && feed.gameData.datetime.dateTime) || 'TBD');
       wrap.innerHTML = '<div class="live-card"><h4>Pregame</h4><div class="last-play">' +
         UI.esc(status.label) + ' — first pitch ' +
-        UI.esc(MLB.formatGameTime(feed.gameData.datetime && feed.gameData.datetime.dateTime) || 'TBD') + '</div></div>';
+        UI.esc(pitchTime) + '</div></div>';
       return;
     }
 
@@ -857,9 +865,13 @@
     return bits.join(' · ');
   }
 
-  /* 125 ms official-status watcher: paints the banner before the full feed lands. */
+  /* 125 ms official-status watcher: paints the banner before the full feed lands.
+   * Only runs while the game is Live (matching scoreboard.js and reviews-feed.js);
+   * ordinary refresh() watches Preview/Final games for state transitions. */
   function watchStatus() {
     if (document.hidden || state.watchInFlight || !state.gamePk) return;
+    if (state.feed && state.feed.gameData && state.feed.gameData.status &&
+        state.feed.gameData.status.abstractGameState !== 'Live') return;
     state.watchInFlight = true;
     MLB.gameStatusLean(state.gamePk)
       .then(function (payload) {

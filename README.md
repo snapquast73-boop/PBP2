@@ -8,9 +8,17 @@
 > repo's GitHub Pages project path (`/PBP2/`): `package.json` homepage, the `404.html`
 > base-path logic, the test-harness URLs (`tests/jsdom-render-test.mjs`,
 > `tests/props-provenance-test.mjs`), `tests/README.md` links, and the live-demo links below.
-> No application code (`assets/`, `server.mjs`, page HTML) was changed. Historical records
+> No application code (`assets/`, `server.mjs`, page HTML) was changed in the initial copy
+> (PRs #1–#2). A subsequent audit pass (session `bd815b0d`, see
+> [`flagged.html` §17](https://snapquast73-boop.github.io/PBP2/flagged.html#pbp2-audit-bd815b0d))
+> applied targeted, parity-preserving live-readiness fixes (`counterRegression` on lost live
+> challenges, `startTimeTBD` rendering `TBD`, `FeedLog` `isStaticHost()` guards, `sweep()`
+> game hydration, `game.js` idle `watchStatus`, `props.js` Form driver points, `server.mjs`
+> defensive guards, and `props-provenance-test.mjs` in `tests/run-all.mjs`) without altering
+> historical replay output (`reviews.html?date=2026-08-26`). Historical records
 > (`flagged.html`, `docs/`, `audit/`, `COORDINATION.md`) still reference the `LIVPBP` repo
 > and its commits as evidence — that is intentional provenance, not a stale link.
+> Note: upstream tag `v1.0.0-stable-checkpoint` lives on `snapquast73-boop/LIVPBP` (`5a06fef`), not in `PBP2`.
 > Live site: <https://snapquast73-boop.github.io/PBP2/> · Source site:
 > <https://snapquast73-boop.github.io/LIVPBP/reviews.html?date=2026-08-26>
 

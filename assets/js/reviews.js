@@ -596,7 +596,12 @@
 
   /* Counter that moved backwards between two observations = irregularity.
    * Never silently corrected (README §"challenges-remaining tracker").
-   * Accepts either flat `{ away, home }` or nested `{ manager, abs }` snapshots. */
+   * Accepts either flat `{ away, home }` or nested `{ manager, abs }` snapshots.
+   *
+   * Monotonic consumption counters (`used`, `usedSuccessful`, `usedFailed`)
+   * should never decrease. `remaining` legitimately drops when a team loses a
+   * challenge (`used` or `usedFailed` increases), so only flag a `remaining`
+   * drop when neither `used` nor `usedFailed` increased between observations. */
   function counterRegression(prev, next) {
     if (!prev || !next) return null;
     var notes = [];
@@ -605,11 +610,17 @@
       ['away', 'home'].forEach(function (side) {
         var p = pRoot[side] || {};
         var n = nRoot[side] || {};
-        ['used', 'usedSuccessful', 'usedFailed', 'remaining'].forEach(function (field) {
+        ['used', 'usedSuccessful', 'usedFailed'].forEach(function (field) {
           if (typeof p[field] === 'number' && typeof n[field] === 'number' && n[field] < p[field]) {
             notes.push((prefix ? prefix + '.' : '') + side + '.' + field + ' moved backwards (' + p[field] + ' → ' + n[field] + ')');
           }
         });
+        var usedIncreased =
+          (typeof p.used === 'number' && typeof n.used === 'number' && n.used > p.used) ||
+          (typeof p.usedFailed === 'number' && typeof n.usedFailed === 'number' && n.usedFailed > p.usedFailed);
+        if (typeof p.remaining === 'number' && typeof n.remaining === 'number' && n.remaining < p.remaining && !usedIncreased) {
+          notes.push((prefix ? prefix + '.' : '') + side + '.remaining moved backwards (' + p.remaining + ' → ' + n.remaining + ')');
+        }
       });
     }
     if (prev.away || prev.home || next.away || next.home) {
