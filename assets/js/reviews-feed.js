@@ -31,6 +31,11 @@
   var SCAN_MS = 200;            /* full play-by-play rescan cadence, live games */
   var STATUS_SWEEP_MS = 125;    /* official status-code sweep */
   var STATE_MS = 1000;          /* official game-state snapshot (to the second) */
+  /* The slate itself is re-read once a second: the game list and the
+   * review/ABS counters do not change between pitches, and holding them in
+   * memory leaves the 200 ms scan to do nothing but the per-game play-by-play
+   * that actually carries the event. */
+  var SLATE_MS = 1000;
   var FETCH_CONCURRENCY = 10;   /* parallel per-game fetches */
   var FINAL_GRACE_MS = 30 * 60 * 1000;
   /* The chime is a short, pleasant notification, not a once-a-minute alarm:
@@ -77,6 +82,10 @@
     scanning: false,
     scanError: null,
     soundOn: false,
+    /* ABS pitch challenges are routine (several per game) and were deliberately
+     * silent in the original product; the chime for them is opt-in and
+     * persisted, so the owner can decide rather than having it forced. */
+    absSoundOn: false,
     notifyOn: false,
     lastChimeAt: 0,
     lastScanAt: 0,
@@ -91,6 +100,7 @@
     absFetchedRevCount: Object.create(null),
     lastGameDate: undefined,
     lookingForRecent: false,
+    slateAt: 0,
   };
 
   function $(id) { return document.getElementById(id); }
@@ -665,7 +675,7 @@
        * pending rulings and official scoring changes (not ABS), and the same
        * chime whenever an active review could remove a run already on the
        * scoreboard". */
-      if (isNew && !review.isABS) chime('review');
+      if (isNew && (!review.isABS || state.absSoundOn)) chime('review');
       if (review.runsAtRiskCount > 0 && !entry.warned) {
         /* "whenever an active review could remove a run" — chime the moment
          * the condition first becomes visible (including mid-review), then
@@ -845,10 +855,20 @@
     state.scanning = true;
     state.nextScanAt = Date.now() + SCAN_MS;
 
-    MLB.schedule(scanDate, { ttl: 0, retries: 0 })
+    /* Re-read the slate at most once a second; otherwise work from the copy
+     * already in memory so the 200 ms cycle is per-game play-by-play only. */
+    var slateAge = Date.now() - (state.slateAt || 0);
+    var slatePromise = (state.games.length && slateAge < SLATE_MS)
+      ? Promise.resolve(null)
+      : MLB.schedule(scanDate, { ttl: 0, retries: 0 });
+
+    slatePromise
       .then(function (payload) {
         if (scanSeq !== state.dateSeq || scanDate !== state.date) return null;
-        state.games = flattenGames(payload);
+        if (payload) {
+          state.games = flattenGames(payload);
+          state.slateAt = Date.now();
+        }
         var now = Date.now();
         var due = state.games.filter(function (g) { return shouldFetch(g, now); });
         state.scanError = null;
@@ -1154,7 +1174,7 @@
     if (!el) return;
     var atRisk = state.entries.filter(function (e) {
       return e.review && e.review.inProgress && e.review.runsAtRiskCount > 0;
-    });
+    }).sort(compareByEventTime);
     if (!atRisk.length) { el.innerHTML = ''; return; }
     el.innerHTML = atRisk.map(function (e) {
       var r = e.review;
@@ -1170,7 +1190,8 @@
   function renderActiveStrip() {
     var el = $('active-strip');
     if (!el) return;
-    var active = state.entries.filter(function (e) { return e.review && e.review.inProgress; });
+    var active = state.entries.filter(function (e) { return e.review && e.review.inProgress; })
+      .sort(compareByEventTime);
     if (!active.length) { el.innerHTML = ''; return; }
     el.innerHTML = '<div class="active-strip"><h3>Under review</h3><div class="active-items">' +
       active.map(function (e) {
@@ -1442,7 +1463,14 @@
         if (!namesEntry) flagged.push(flaggedRowHtml(e, n));
       });
     });
-    list.innerHTML = flagged.join('') + rows.map(renderRow).join('');
+    /* Flagged rows live in their own labelled block above the event list, so
+     * they can never be mistaken for an out-of-order event. */
+    var flaggedBlock = flagged.length
+      ? '<div class="flagged-group"><div class="flagged-head">⚑ Flagged for review — ' +
+        flagged.length + ' note' + (flagged.length === 1 ? '' : 's') + ' on this date</div>' +
+        flagged.join('') + '</div>'
+      : '';
+    list.innerHTML = flaggedBlock + rows.map(renderRow).join('');
   }
 
   function updateChrome() {
@@ -1485,6 +1513,7 @@
     state.absFetchedRevCount = Object.create(null);
     state.gameState = Object.create(null);
     state.audit = Object.create(null);
+    state.slateAt = 0;
     state.lastGameDate = undefined;
     state.lookingForRecent = false;
     state.log = null;
@@ -1522,6 +1551,24 @@
     if (state.soundOn) chime('preview');
   }
 
+  function syncAbsButton() {
+    var btn = $('abs-sound-btn');
+    if (!btn) return;
+    btn.textContent = state.absSoundOn ? '🎯 ABS Sound On' : '🎯 ABS Sound Off';
+    btn.classList.toggle('btn-on', state.absSoundOn);
+    btn.setAttribute('aria-pressed', state.absSoundOn ? 'true' : 'false');
+    btn.title = state.absSoundOn
+      ? 'ABS pitch challenges also chime. Click to keep them silent (challenges, reviews, boundary calls, pending rulings and scoring changes still chime).'
+      : 'ABS pitch challenges are silent (several happen every game). Click to chime them too.';
+  }
+
+  function toggleAbsSound() {
+    state.absSoundOn = !state.absSoundOn;
+    savePref('absSound', state.absSoundOn);
+    syncAbsButton();
+    if (state.absSoundOn) { state.soundOn = true; savePref('sound', true); syncSoundButton(); chime('abs-preview'); }
+  }
+
   function toggleNotify() {
     state.notifyOn = !state.notifyOn;
     savePref('notify', state.notifyOn);
@@ -1540,6 +1587,7 @@
     state.date = urlDate() || parseDate();
     syncNav();
     state.soundOn = loadPref('sound', false);
+    state.absSoundOn = loadPref('absSound', false);
     state.notifyOn = loadPref('notify', false);
 
     FeedLog.onChange(function (pushed) {
@@ -1554,6 +1602,9 @@
     if (soundBtn) soundBtn.addEventListener('click', toggleSound);
     var soundTest = $('sound-test-btn');
     if (soundTest) soundTest.addEventListener('click', testSound);
+    syncAbsButton();
+    var absBtn = $('abs-sound-btn');
+    if (absBtn) absBtn.addEventListener('click', toggleAbsSound);
     var notifyBtn = $('notify-toggle-btn');
     if (notifyBtn) {
       notifyBtn.textContent = state.notifyOn ? '🔴 Run Alerts On' : '⚪ Run Alerts Off';
@@ -1607,6 +1658,7 @@
     setDate: setDate,
     setFilter: setFilter,
     toggleSound: toggleSound,
+    toggleAbsSound: toggleAbsSound,
     testSound: testSound,
     toggleNotify: toggleNotify,
     scan: scan,

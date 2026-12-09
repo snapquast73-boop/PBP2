@@ -1543,6 +1543,12 @@ console.log('\n[16] E-1…E-6: event clock, stable ordering, clean rows, state c
     const btnText = text(doc.getElementById('sound-toggle-btn'));
     assert(/Off/.test(btnText), 'toggle button label not updated: ' + btnText);
     assert(doc.getElementById('sound-test-btn'), 'a Test button must exist');
+    assert(doc.getElementById('abs-sound-btn'), 'an ABS chime option must exist');
+    /* ABS challenges are opt-in: off by default, persisted when turned on. */
+    assert(RF.state.absSoundOn === false, 'ABS chime must default to off');
+    RF.toggleAbsSound();
+    assert(RF.state.absSoundOn === true, 'ABS chime toggle did not flip');
+    assert(dom.window.localStorage.getItem('mlbp.pref.absSound') === '1', 'ABS preference not saved');
   });
 
   await check('E-5: the state ring is bounded and persisted with the log', () => {

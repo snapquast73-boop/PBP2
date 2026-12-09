@@ -1019,6 +1019,18 @@ table.driver-table td.src-cell a:hover { color: var(--accent); }
   color: var(--muted);
 }
 
+/* Flagged-for-review notes: their own block above the event list. */
+.flagged-group { display: grid; gap: 8px; margin-bottom: 4px; }
+.flagged-head {
+  font-size: 11.5px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #ffd8a8;
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 4px;
+}
+.flagged-row { border-style: dashed; border-color: #7a5b23; }
+
 /* ------------------------------------------------ event clock + state track */
 /* The row timestamp is the official event clock.  A row whose event has no
  * published clock yet says so instead of borrowing the fetch time. */
