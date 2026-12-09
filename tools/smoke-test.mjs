@@ -650,11 +650,66 @@ console.log('\n[5] reviews.html — the all-games Replay Feed');
     dom.window.ReplayFeed.setFilter('all');
   });
 
+  await check('PBP2: replay rows sort by official event time, not retrieval time', () => {
+    const st = dom.window.ReplayFeed.state;
+    const saved = st.entries;
+    const base = {
+      kind: 'review', gamePk: 823109, matchupLabel: 'SEA @ MIN',
+      review: { typeLabel: 'Umpire Review', isABS: false, inProgress: false, runsAtRiskCount: 0, outcome: 'Stands' },
+    };
+    st.entries = [
+      { ...base, id: 'old-event', eventTime: '2026-09-15T22:50:00.000Z', lastSeen: 9999999999999, review: { ...base.review, description: 'Older official event' } },
+      { ...base, id: 'new-event', eventTime: '2026-09-15T23:10:00.000Z', lastSeen: 1, review: { ...base.review, description: 'Newest official event' }, scoreTracker: { before: null, actual: { away: 1, home: 0 } } },
+      { ...base, id: 'unknown-event', eventTime: null, lastSeen: 9999999999999, review: { ...base.review, description: 'Timestamp unavailable event' } },
+    ];
+    dom.window.ReplayFeed.setFilter('all');
+    const rows = [...doc.querySelectorAll('#feed-list .feed-row:not(.flagged-row)')];
+    const textRows = rows.map((row) => row.textContent);
+    assert(textRows[0].includes('Newest official event'), 'newest MLB event timestamp must be first: ' + textRows.map((x) => x.slice(0, 90)).join(' | '));
+    assert(textRows[1].includes('Older official event'), 'older MLB event timestamp must be second');
+    assert(textRows[2].includes('Timestamp unavailable event'), 'unknown event time must not be fabricated or promoted by lastSeen');
+    assert(rows[0].querySelector('time.event-time')?.getAttribute('datetime') === '2026-09-15T23:10:00.000Z', 'row must expose the official ISO timestamp');
+    assert(!textRows[0].includes('not observed before ruling'), 'missing before-review score should not generate tracker noise');
+    st.entries = [
+      { id: 'scoring-pending', gamePk: 823109, kind: 'pending', eventTime: '2026-09-15T23:02:00Z', matchupLabel: 'SEA @ MIN', pending: { description: 'Official scorer ruling pending' }, review: { typeLabel: 'Official Scorer Ruling Pending', isABS: false } },
+      { id: 'scoring-final', gamePk: 823109, kind: 'scoring_change', eventTime: '2026-09-15T23:01:00Z', matchupLabel: 'SEA @ MIN', change: { from: { description: 'Error' }, to: { description: 'Single' }, attribution: 'Official scorer' }, review: { typeLabel: 'Official Scoring Change', isABS: false } },
+    ];
+    dom.window.ReplayFeed.setFilter('scoring');
+    const scoringRows = [...doc.querySelectorAll('#feed-list .feed-row:not(.flagged-row)')];
+    assert(scoringRows.length === 2 && scoringRows.some((row) => /Official scorer ruling pending/.test(row.textContent)) &&
+      scoringRows.some((row) => /Official Scoring Change/.test(row.textContent)), 'Scoring Log must retain pending and changed rulings in their own view');
+    st.entries = [
+      { ...base, id: 'chronology-old', eventTime: null, lastSeen: 9999999999999, review: { ...base.review, description: 'Earlier at bat', inning: 8, halfInning: 'top', atBatIndex: 65 } },
+      { ...base, id: 'chronology-new', eventTime: null, lastSeen: 1, review: { ...base.review, description: 'Later at bat', inning: 8, halfInning: 'top', atBatIndex: 66 } },
+    ];
+    dom.window.ReplayFeed.setFilter('all');
+    const chronologicalRows = [...doc.querySelectorAll('#feed-list .feed-row:not(.flagged-row)')];
+    assert(chronologicalRows[0].textContent.includes('Later at bat'), 'when event timestamps are absent, official at-bat chronology must remain stable');
+    st.entries = saved;
+    dom.window.ReplayFeed.setFilter('all');
+  });
+
   await check('entries are persisted to localStorage per date', () => {
     const raw = dom.window.localStorage.getItem('mlbp.feedlog.2026-09-15') || dom.window.localStorage.getItem('mlbp.feedlog.' + dom.window.MLB.todayISO());
     assert(!!raw, 'no feed log written');
     const parsed = JSON.parse(raw);
     assert(Array.isArray(parsed.entries) && parsed.entries.length >= 5, 'log has no entries');
+  });
+
+  await check('legacy missing-before-score notices are removed when a saved feed log is restored', async () => {
+    const legacyDom = await boot('reviews.html', {
+      query: '?date=2026-09-15',
+      beforeParse(w) {
+        w.localStorage.clear();
+        w.localStorage.setItem('mlbp.feedlog.2026-09-15', JSON.stringify({
+          v: 1, date: '2026-09-15', savedAt: 1, entries: [], snapshots: {},
+          irregularities: { 823088: ['Before-review score was not observed for 823088:66:p:MC (page opened after the ruling).'] },
+        }));
+      },
+    });
+    const notes = JSON.stringify(legacyDom.window.ReplayFeed.state.irregularities);
+    assert(!notes.includes('Before-review score was not observed'), 'legacy technical note remained visible in restored state');
+    legacyDom.window.close();
   });
 
   await check('sound / notification toggles flip state and persist the preference', () => {
@@ -847,13 +902,14 @@ console.log('\n[10] live-API shape & replay-audit regressions (1f908513 / RR-01.
           { index: 1, isPitch: false, details: { description: 'Pickoff Attempt 1B' } },
           { index: 2, isPitch: true, pitchNumber: 1, count: { balls: 1, strikes: 0, outs: 1 }, details: { description: 'Ball' } },
           { index: 3, isPitch: true, pitchNumber: 2, count: { balls: 1, strikes: 1, outs: 1 }, details: { description: 'Called Strike' } },
-          { index: 4, isPitch: true, pitchNumber: 3, count: { balls: 1, strikes: 2, outs: 1 }, details: { description: 'Called Strike' },
+          { index: 4, isPitch: true, pitchNumber: 3, startTime: '2026-09-15T23:01:02.000Z', count: { balls: 1, strikes: 2, outs: 1 }, details: { description: 'Called Strike' },
             reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 136 } },
         ],
       }),
       /* PA-ending ABS strikeout where MLB attaches reviewDetails on play.reviewDetails. */
       play(86, {
-        about: { atBatIndex: 86, inning: 9, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true },
+        about: { atBatIndex: 86, inning: 9, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true,
+          startTime: '2026-09-15T23:05:00.000Z', endTime: '2026-09-15T23:06:00.000Z' },
         reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 142 },
         playEvents: [
           { index: 0, isPitch: true, pitchNumber: 1, count: { balls: 0, strikes: 1, outs: 2 }, details: { description: 'Swinging Strike' } },
@@ -864,6 +920,9 @@ console.log('\n[10] live-API shape & replay-audit regressions (1f908513 / RR-01.
     ], { gamePk: 823243, teams: { away: { id: 136 }, home: { id: 142 } } });
 
     assert(rows[0].absPitchNumber === 3, 'RR-02: expected official pitchNumber 3, got ' + rows[0].absPitchNumber);
+    assert(rows[0].eventTime === '2026-09-15T23:01:02.000Z', 'review timestamp must come from the official playEvent startTime');
+    assert(rows[1].eventTime === '2026-09-15T23:06:00.000Z' && rows[1].eventTimeLabel === 'Play end',
+      'play-level review must use and label the official play end, not claim a separate review time');
     assert(rows[1].absPitchNumber === 3 && rows[1].absCountBefore.strikes === 2,
       'PA-ending MJ should resolve final pitch count 0-2 -> 0-3, got ' + JSON.stringify(rows[1]));
   });
@@ -1473,18 +1532,32 @@ console.log('\n[15] F1 — ordering, event clock, tracker hygiene, latency probe
     assert(/Official code/.test(mdRow), 'the details line is not rendered on rows: ' + mdRow);
   });
 
-  await check('F1 tracker hygiene: the before-score audit note is not in the tracker', () => {
-    const notes = JSON.stringify(st.irregularities);
-    assert(/Before-review score was not observed/.test(notes),
-      'the audit note must still be recorded for the log: ' + notes);
+  await check('F1 tracker hygiene: audit notes never print inside the tracker', () => {
+    /* NOTE (merged 2026-12-09): the routine "before-review score was not
+     * observed" line is no longer recorded or shown anywhere — the before score
+     * is simply blank (that was the owner's later decision, on main).  Any
+     * remaining audit note must still stay out of the tracker rows and appear
+     * in the flagged panel, so this seeds one explicitly. */
+    const target = st.entries.find((e) => e.kind === 'review' && e.id);
+    assert(target, 'expected a review entry');
+    st.irregularities = {};
+    st.irregularities[target.gamePk] = ['Counter regression seeded for ' + target.id];
+    w.ReplayFeed.setFilter('all');
     const tracker = text(doc.getElementById('feed-list'));
+    assert(!/Counter regression seeded/.test(tracker),
+      'audit note must not print inside the tracker');
     assert(!/Before-review score was not observed/.test(tracker),
-      'the audit note must not print inside the tracker');
-    assert(/not observed before ruling/.test(tracker),
-      'the tracker keeps the honest blank value — (not observed before ruling)');
+      'the routine before-score note must not print inside the tracker');
     const panel = text(doc.getElementById('flagged-panel'));
-    assert(/Before-review score was not observed/.test(panel),
+    assert(/Counter regression seeded/.test(panel),
       'the audit note must be visible in the flagged panel: ' + panel.slice(0, 200));
+    /* The honest blank value stays: no inferred before score, no noise line. */
+    const noBaseline = st.entries.find((e) => e.scoreTracker && !e.scoreTracker.before);
+    if (noBaseline) {
+      assert(!/Before review— \(not observed before ruling\)/.test(tracker.replace(/\s+/g, ' ')) ||
+        !tracker.includes('Before review— (not observed before ruling)'),
+        'unexpected tracker noise');
+    }
   });
 
   await check('F1 latency: the probe measures a real round trip and prints it', async () => {

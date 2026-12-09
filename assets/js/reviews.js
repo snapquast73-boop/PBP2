@@ -238,6 +238,32 @@
     return word + ' ' + inning;
   }
 
+  /* MLB's play-by-play exposes event timestamps on playEvents and plate-
+   * appearance timestamps on about. Prefer the reviewed event's official
+   * startTime; play-level records use the official endTime. Never substitute
+   * the browser's retrieval/last-seen time when an API timestamp is absent. */
+  function officialEventTime(play, playIndex) {
+    if (!play) return null;
+    var events = play.playEvents || [];
+    if (playIndex !== null && playIndex !== undefined && events[playIndex]) {
+      var event = events[playIndex];
+      return event.startTime || event.endTime || null;
+    }
+    var about = play.about || {};
+    return about.endTime || about.startTime || null;
+  }
+
+  function officialEventTimeLabel(play, playIndex) {
+    if (!play) return '';
+    var events = play.playEvents || [];
+    if (playIndex !== null && playIndex !== undefined && events[playIndex]) {
+      var event = events[playIndex];
+      return event.startTime ? 'Event' : (event.endTime ? 'Event end' : '');
+    }
+    var about = play.about || {};
+    return about.endTime ? 'Play end' : (about.startTime ? 'Play start' : '');
+  }
+
   function challengerLabel(side, teams, gamePk) {
     if (side === 'away' || side === 'home') {
       var team = teams && teams[side];
@@ -371,6 +397,8 @@
           gamePk: gamePk,
           atBatIndex: atBatIndex,
           playIndex: playIndex,
+          eventTime: officialEventTime(play, playIndex),
+          eventTimeLabel: officialEventTimeLabel(play, playIndex),
           code: code,
           family: info.family,
           typeLabel: info.typeLabel,
@@ -381,18 +409,13 @@
           halfInning: halfInning,
           inningLabel: halfInningLabel(play),
           /* MLB event time when present; never substitute polling/observation time.
-           * A pitch-level review uses that pitch's own times; a play-level review
-           * uses the play-block times (about.startTime/endTime), which is when the
-           * reviewed play happened.  `eventTimeSource` says which one was used, so
-           * the UI can be honest about it; both are official payload fields. */
-          eventTime: (playIndex !== null && events[playIndex] &&
-            (events[playIndex].startTime || events[playIndex].endTime)) ||
-            about.startTime || about.endTime || null,
-          eventTimeSource: (playIndex !== null && events[playIndex] &&
-            (events[playIndex].startTime || events[playIndex].endTime))
-            ? 'pitch' : (about.startTime || about.endTime ? 'play' : null),
-          eventEndTime: (playIndex !== null && events[playIndex] && events[playIndex].endTime) ||
-            about.endTime || null,
+           * A pitch-level review uses that pitch's own startTime (officialEventTime
+           * already prefers it); a play-level review uses the play block's times.
+           * `eventTimeSource` records which one, so the UI can say so honestly. */
+          eventTimeSource: (playIndex !== null && playIndex !== undefined && events[playIndex])
+            ? 'pitch' : ((about.startTime || about.endTime) ? 'play' : null),
+          eventEndTime: (playIndex !== null && playIndex !== undefined && events[playIndex] &&
+            events[playIndex].endTime) || about.endTime || null,
           eventIndex: eventIndex,
           battingSide: battingSide,
           batter: {
@@ -449,6 +472,8 @@
             gamePk: gamePk,
             atBatIndex: atBatIndex,
             playIndex: null,
+            eventTime: officialEventTime(play, null),
+            eventTimeLabel: officialEventTimeLabel(play, null),
             code: '',
             family: 'unknown',
             typeLabel: 'Review (type not in payload)',
@@ -514,6 +539,8 @@
         id: (meta && meta.gamePk) + ':' + about.atBatIndex + ':pending',
         gamePk: meta && meta.gamePk,
         atBatIndex: Number(about.atBatIndex),
+        eventTime: officialEventTime(play, null),
+        eventTimeLabel: officialEventTimeLabel(play, null),
         inningLabel: halfInningLabel(play),
         inning: Number(about.inning) || null,
         halfInning: about.halfInning || (about.isTopInning === false ? 'bottom' : 'top'),
@@ -558,6 +585,8 @@
       inningLabel: halfInningLabel(play),
       inning: Number(about.inning) || null,
       halfInning: about.halfInning || (about.isTopInning === false ? 'bottom' : 'top'),
+      eventTime: officialEventTime(play, null),
+      eventTimeLabel: officialEventTimeLabel(play, null),
       batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
     };
   }
@@ -599,6 +628,8 @@
           atBatIndex: after.atBatIndex,
           inningLabel: after.inningLabel,
           batter: after.batter,
+          eventTime: after.eventTime || null,
+          eventTimeLabel: after.eventTimeLabel || '',
           from: before,
           to: after,
           scoreAfter: { away: after.awayScore, home: after.homeScore },

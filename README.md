@@ -63,9 +63,10 @@ mlb.com uses, re-implemented from scratch in vanilla HTML/CSS/JS.
   - **All-Games "Replay Feed" page** (`reviews.html`) — a live, chat-style feed that pulls
     review events from **every game on the schedule** (not just one game): new manager
     challenges, crew chief reviews, umpire reviews, ABS pitch challenges and
-    boundary-call reviews (potential home runs / fair-foul at the wall) appear at the
-    top of the feed as they happen, with game link, inning, challenging team, reason,
-    outcome, batter/pitcher context, and a three-row **review score tracker**:
+    boundary-call reviews (potential home runs / fair-foul at the wall) appear ordered
+    newest-first by MLB's official play-event or plate-appearance timestamp (not by
+    when this browser retrieved the payload), with game link, event time, inning,
+    challenging team, reason, outcome, batter/pitcher context, and a **review score tracker**:
     **Before review** (the call-on-field score when the active review is first
     observed), **Possible after** (call stands plus any conditional run-removal
     scenario supported by the reviewed scoring movements), and **Actual after**
@@ -76,9 +77,13 @@ mlb.com uses, re-implemented from scratch in vanilla HTML/CSS/JS.
     on a home-run/boundary review MLB may instead place runners. A boundary review
     with no currently credited run says “score impact pending” and does not invent
     an alternate score. If the page opens only after resolution, it shows an
-    attributable official Actual-after score when available and honestly marks
-    Before/Possible as not observed. A later end-of-plate-appearance score is not
-    assigned to an earlier pitch review. For ABS,
+    attributable official Actual-after score when available and leaves unavailable
+    Before/Possible values blank rather than adding a routine tracker warning. A later
+    end-of-plate-appearance score is not assigned to an earlier pitch review.
+    MLB timestamps are displayed to the second. When only the containing play has a
+    timestamp, the row labels it “Play end” rather than claiming an exact review time;
+    entries with no official timestamp are labeled unavailable and kept below timestamped
+    events rather than assigned a retrieval time. For ABS,
     the feed also shows the pitch count before the challenge, who challenged (batter /
     catcher / pitcher, from official play text or the challenging team's batting/
     fielding side), and the count after the call is overturned or stands.
@@ -104,7 +109,7 @@ mlb.com uses, re-implemented from scratch in vanilla HTML/CSS/JS.
     **ABS** (ABS challenges stay fully tracked here, in the **ABS
     Challenges** stat, and in the challenges-remaining counters),
     **Challenges**, **Reviews**, **Boundary Calls**, **Under Review**,
-    **⚠️ Runs at Risk** —,
+    **⚠️ Runs at Risk**, and **✏️ Scoring Log** (pending rulings plus official scoring changes),
     summary stats for the whole day, and an optional **sound alert** — a gentle
     synthesized raindrop chime (three soft drops blooming into a warm two-note
     chime, ~1.2s, pure sine tones with a light echo) when a new challenge, review,
@@ -369,7 +374,7 @@ changes) is persistent across the website:
   periodic pull remains the fallback when the stream is unavailable (static
   hosting, no `EventSource`, blocked connection).
 - **Across the website**:
-  - `reviews.html`: renders the All feed and dedicated ✏️ Scoring Changes tab.
+  - `reviews.html`: renders the All feed and a dedicated ✏️ Scoring Log tab for pending scorer rulings and official scoring changes.
   - `game.html`: dedicated **Challenges & Reviews** tab displays official scoring changes
     with full initial-call-to-final-ruling breakdown, and updates the tab badge.
   - `index.html`: scoreboard cards display the `✏️ N Scoring Change(s)` indicator.

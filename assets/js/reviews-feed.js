@@ -65,7 +65,7 @@
     { id: 'boundary', label: 'Boundary Calls' },
     { id: 'under', label: 'Under Review' },
     { id: 'risk', label: '⚠️ Runs at Risk' },
-    { id: 'scoring', label: '✏️ Scoring Changes' },
+    { id: 'scoring', label: '✏️ Scoring Log' },
   ];
 
   var state = {
@@ -178,6 +178,13 @@
         merged.scoreTracker.before = prev.scoreTracker.before;
       }
     }
+    /* Event time comes from MLB's play-by-play. Preserve a known official
+     * timestamp if a later partial payload omits it; never replace it with the
+     * time this browser happened to retrieve the update. */
+    if (!entry.eventTime) {
+      merged.eventTime = prev.eventTime || null;
+      merged.eventTimeLabel = prev.eventTimeLabel || '';
+    }
     state.entries[index] = merged;
     return false;
   }
@@ -213,6 +220,15 @@
       : [];
     state.snapshots = log.snapshots || Object.create(null);
     state.irregularities = log.irregularities || Object.create(null);
+    /* Older builds saved this routine missing-baseline note as an irregularity.
+     * Drop that historical noise from the visible log; no score is inferred. */
+    Object.keys(state.irregularities).forEach(function (gamePk) {
+      var notes = Array.isArray(state.irregularities[gamePk]) ? state.irregularities[gamePk] : [];
+      state.irregularities[gamePk] = notes.filter(function (note) {
+        return !(typeof note === 'string' && /^Before-review score was not observed for .* \(page opened after the ruling\)\.$/.test(note));
+      });
+      if (!state.irregularities[gamePk].length) delete state.irregularities[gamePk];
+    });
     /* Restored rows were not observed live: pre-mark runs-at-risk rows so the
      * warning state stays visible but the chime does not fire on restore, and
      * pre-mark every restored event id so a page reload can never replay the
@@ -356,11 +372,8 @@
         scoreTracker.before = review.score || before;
       } else {
         scoreTracker.actual = review.scoreAfter || null;
-        if (!scoreTracker.before) {
-          /* Never infer or fill in the pre-ruling score when the page opened
-           * after resolution (README §"Before / Possible / Actual score tracker"). */
-          noteIrregularity(game.gamePk, 'Before-review score was not observed for ' + review.id + ' (page opened after the ruling).');
-        }
+        /* If the page first observed this after resolution, leave the before
+         * score blank; do not create a routine tracker warning or infer a value. */
       }
       if (scoreTracker.before && review.runsAtRiskCount > 0) {
         scoreTracker.possible = {
@@ -377,6 +390,8 @@
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
         teams: teams,
         review: review,
+        eventTime: review.eventTime || null,
+        eventTimeLabel: review.eventTimeLabel || '',
         scoreTracker: scoreTracker,
         firstSeenLabel: MLB.formatGameTime(game.gameDate),
       };
@@ -420,6 +435,8 @@
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
         teams: teams,
         pending: row,
+        eventTime: row.eventTime || null,
+        eventTimeLabel: row.eventTimeLabel || '',
         review: {
           typeLabel: 'Official Scorer Ruling Pending',
           reason: row.eventType === 'os_ruling_pending_primary' ? 'Primary event ruling pending' : 'Prior event ruling pending',
@@ -460,6 +477,8 @@
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
         teams: teams,
         change: change,
+        eventTime: change.eventTime || null,
+        eventTimeLabel: change.eventTimeLabel || '',
         review: {
           typeLabel: 'Official Scoring Change',
           reason: '',
@@ -813,17 +832,17 @@
     if (filter === 'boundary') return entry.review && entry.review.isBoundary;
     if (filter === 'under') return entry.review && entry.review.inProgress;
     if (filter === 'risk') return entry.review && entry.review.runsAtRiskCount > 0;
-    if (filter === 'scoring') return entry.kind === 'scoring_change';
+    if (filter === 'scoring') return entry.kind === 'scoring_change' || entry.kind === 'pending';
     return true;
   }
 
   function eventOrder(entry) {
     var review = entry && entry.review || {};
-    /* Stable MLB play chronology: inning/half/at-bat/event position.
-     * Observation timestamps are deliberately excluded from event ordering. */
     var inning = Number(review.inning) || 0;
     var half = String(review.halfInning || '').toLowerCase().indexOf('bottom') === 0 ? 1 : 0;
     var atBat = Number(review.atBatIndex);
+    if (!isFinite(atBat)) atBat = Number(entry && entry.pending && entry.pending.atBatIndex);
+    if (!isFinite(atBat)) atBat = Number(entry && entry.change && entry.change.atBatIndex);
     var event = Number(review.eventIndex);
     if (!isFinite(atBat)) atBat = 0;
     if (!isFinite(event)) event = review.playIndex === null ? 999 : (Number(review.playIndex) || 0);
@@ -832,13 +851,13 @@
 
   /* ------------------------------------------------------------- event clock
    * Every tracked event has one official MLB time that never changes for that
-   * event: the payload's own `startTime` for the reviewed pitch/play.  When the
-   * event itself is unchanged, the entry keeps the exact time it was first
+   * event: the payload's own startTime for the reviewed pitch/play.  When the
+   * event itself is unchanged, the entry keeps the exact instant it was first
    * recorded with (state.sortTime), so a later poll can never shift a row up or
    * down the feed — only the FIRST observation of an event inserts a row, and
    * inserts always land above older events.  When the payload publishes no
-   * timestamp (fixtures, pre-2008 games) the entry falls back to game
-   * chronology (eventOrder), which is still stable, and the row says so.
+   * timestamp the entry falls back to official game chronology (eventOrder),
+   * which is still stable, and the row says so.
    *
    * Nothing here uses `lastSeen` (the retrieval time); the row prints that
    * separately and labels it "observed".
@@ -848,11 +867,13 @@
     return [r.outcome, r.inProgress === true ? 1 : 0, r.code, r.atBatIndex, r.playIndex].join('|');
   }
 
+  /* Entry-level eventTime (set by reviews.js for scoring changes and pending
+   * rulings) wins; the review-level field covers everything else. */
   function eventTimeMs(entry) {
-    var iso = entry && entry.review && entry.review.eventTime;
-    if (!iso) return null;
-    var t = Date.parse(iso);
-    return isFinite(t) ? t : null;
+    var value = entry && (entry.eventTime || (entry.review && entry.review.eventTime));
+    if (typeof value !== 'string' || !value) return null;
+    var parsed = Date.parse(value);
+    return isFinite(parsed) ? parsed : null;
   }
 
   function noteEventClock(entry) {
@@ -872,24 +893,33 @@
     }
   }
 
-  /* Sort descriptor per row: official event time when known, else chronological
-   * position, always with the id as the final tie-break so equal keys cannot
-   * swap places between renders. */
+  /* Sort descriptor per row: the held official event time when known, else
+   * "unknown" (chronology fallback), with the id as the final tie-break so
+   * equal keys cannot swap places between renders. */
   function rowOrder(entry) {
-    var clock = state.sortTime[entry.id];
+    var clock = entry && state.sortTime[entry.id];
     var t = clock && clock.at !== undefined ? clock.at : eventTimeMs(entry);
-    return { t: t === null || t === undefined ? -Infinity : t, c: eventOrder(entry) };
+    return { t: t === null || t === undefined ? null : t, c: eventOrder(entry) };
+  }
+
+  /* Official timestamps drive order when present. A row with no published
+   * timestamp follows timestamped rows, then official inning/half/at-bat/event
+   * chronology decides — never the retrieval time. */
+  function newestEventFirst(a, b) {
+    var oa = rowOrder(a);
+    var ob = rowOrder(b);
+    if (oa.t !== ob.t) {
+      if (oa.t === null) return 1;
+      if (ob.t === null) return -1;
+      return ob.t - oa.t;
+    }
+    if (oa.c !== ob.c) return ob.c - oa.c;
+    return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
   }
 
   function visibleEntries() {
     return state.entries.filter(function (e) { return entryMatches(e, state.filter); })
-      .sort(function (a, b) {
-        var oa = rowOrder(a);
-        var ob = rowOrder(b);
-        if (oa.t !== ob.t) return ob.t - oa.t;      /* newest official event first */
-        if (oa.c !== ob.c) return ob.c - oa.c;      /* then game chronology */
-        return String(b.id || '').localeCompare(String(a.id || ''));
-      });
+      .sort(newestEventFirst);
   }
 
   function statsFor() {
@@ -960,7 +990,8 @@
   function renderActiveStrip() {
     var el = $('active-strip');
     if (!el) return;
-    var active = state.entries.filter(function (e) { return e.review && e.review.inProgress; });
+    var active = state.entries.filter(function (e) { return e.review && e.review.inProgress; })
+      .sort(newestEventFirst);
     if (!active.length) { el.innerHTML = ''; return; }
     el.innerHTML = '<div class="active-strip"><h3>Under review</h3><div class="active-items">' +
       active.map(function (e) {
@@ -1002,15 +1033,13 @@
     var trackerHtml = '';
     if (entry.kind === 'review' && (tracker.before || tracker.possible || tracker.actual)) {
       trackerHtml = '<dl class="score-track">' +
-        (tracker.before ? scoreLine('Before review', tracker.before) : '<dt>Before review</dt><dd>— (not observed before ruling)</dd>') +
+        (tracker.before ? scoreLine('Before review', tracker.before) : '') +
         (tracker.possible ? scoreLine('Possible after (conditional)', tracker.possible)
           : (r.isBoundary && !(r.runsAtRiskCount > 0)
             /* README: "A boundary review with no currently credited run says
              * 'score impact pending' and does not invent an alternate score." */
             ? '<dt>Possible after (conditional)</dt><dd>score impact pending</dd>'
-            : (r.runsAtRiskCount > 0
-              ? '<dt>Possible after (conditional)</dt><dd>— (not observed before ruling)</dd>'
-              : ''))) +
+            : '')) +
         scoreLine('Actual after (official)', tracker.actual) +
         '</dl>';
     }
@@ -1054,8 +1083,7 @@
 
     var pendingHtml = '';
     if (entry.kind === 'pending' && entry.pending) {
-      pendingHtml = '<div class="feed-sub">' + UI.esc(entry.pending.description || '') + '</div>' +
-        '<div class="feed-irregular">Source: ' + UI.esc(entry.pending.source || '') + '</div>';
+      pendingHtml = '<div class="feed-sub">' + UI.esc(entry.pending.description || '') + '</div>';
     }
 
     /* Irregularity notes that name this entry's id are AUDIT records.  They are
@@ -1102,24 +1130,29 @@
   }
 
   /* The headline clock on a row: the official MLB time of the event, taken from
-   * the payload (`startTime`).  It never shows when this page retrieved the
-   * data; that is the muted "observed" note next to it.  When no payload time
-   * exists the row says so plainly instead of substituting anything. */
+   * the payload (`startTime`/`endTime`).  It never shows when this page
+   * retrieved the data; that is the muted "observed" note next to it.  When no
+   * payload time exists the row says so plainly instead of substituting
+   * anything.  Rendered as a semantic <time datetime> with the field it came
+   * from (reviewed pitch / reviewed play / first observed change) in the label
+   * and the full ISO instant in the tooltip. */
   function eventClockHtml(entry) {
     var r = entry.review || {};
-    var iso = r.eventTime;
-    var t = iso ? Date.parse(iso) : NaN;
-    if (!isFinite(t)) {
-      return '<span class="event-clock is-unknown" title="The official payload publishes no startTime for this event">' +
-        'Event time not published</span>';
+    var t = eventTimeMs(entry);
+    if (t === null) {
+      return '<time class="event-time event-clock is-unknown" title="The official payload publishes no timestamp for this event">' +
+        'Event time not published</time>';
     }
-    var label = new Date(t).toLocaleTimeString();
+    var iso = new Date(t).toISOString();
+    var label = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     var source = r.eventTimeSource === 'pitch' ? 'reviewed pitch'
       : r.eventTimeSource === 'play' ? 'reviewed play'
         : r.eventTimeSource === 'observed' ? 'first observed change'
-          : 'official payload';
-    return '<span class="event-clock" title="Official MLB event time (' + UI.esc(source) + ') from the StatsAPI payload">' +
-      UI.esc(label) + '</span>';
+          : (entry.eventTimeLabel || 'official payload');
+    /* Two classes: `event-time` is the shared contract used by the checks and
+     * by other builds' styles, `event-clock` is this build's pill styling. */
+    return '<time class="event-time event-clock" datetime="' + UI.esc(iso) + '" title="Official MLB time (' +
+      UI.esc(source) + '): ' + UI.esc(iso) + '">' + UI.esc(label) + '</time>';
   }
 
   /* Same idea as the scoreboard: only touch the DOM when the tracked data
@@ -1151,10 +1184,12 @@
   function entriesSignature() {
     return state.filter + '|' + state.games.length + '|' + (state.lastGameDate || '') + '|' + state.entries.map(function (e) {
       var t = state.sortTime[e.id];
-      return [e.id, e.lastSeen, e.review && e.review.outcome, e.review && e.review.inProgress,
+      return [e.id, e.eventTime || '', e.lastSeen, e.review && e.review.outcome, e.review && e.review.inProgress,
         e.review && e.review.officialDetails,
         t && t.at !== null && t.at !== undefined ? t.at : (e.review && e.review.eventTime) || '',
         e.warned ? 1 : 0,
+        e.review && e.review.description || '', e.pending && e.pending.description || '',
+        e.change && e.change.to && e.change.to.description || '',
         e.scoreTracker && e.scoreTracker.actual ? e.scoreTracker.actual.away + '-' + e.scoreTracker.actual.home : '',
         e.scoreTracker && e.scoreTracker.before ? e.scoreTracker.before.away + '-' + e.scoreTracker.before.home : ''].join(':');
     }).join('|');
