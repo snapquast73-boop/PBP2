@@ -811,9 +811,7 @@
             /* README: "A boundary review with no currently credited run says
              * 'score impact pending' and does not invent an alternate score." */
             ? '<dt>Possible after (conditional)</dt><dd>score impact pending</dd>'
-            : (r.runsAtRiskCount > 0
-              ? '<dt>Possible after (conditional)</dt><dd>— (not observed before ruling)</dd>'
-              : ''))) +
+            : '')) +
         scoreLine('Actual after (official)', tracker.actual) +
         '</dl>';
     }

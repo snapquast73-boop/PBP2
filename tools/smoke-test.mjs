@@ -675,6 +675,13 @@ console.log('\n[5] reviews.html — the all-games Replay Feed');
     const scoringRows = [...doc.querySelectorAll('#feed-list .feed-row:not(.flagged-row)')];
     assert(scoringRows.length === 2 && scoringRows.some((row) => /Official scorer ruling pending/.test(row.textContent)) &&
       scoringRows.some((row) => /Official Scoring Change/.test(row.textContent)), 'Scoring Log must retain pending and changed rulings in their own view');
+    st.entries = [
+      { ...base, id: 'chronology-old', eventTime: null, lastSeen: 9999999999999, review: { ...base.review, description: 'Earlier at bat', inning: 8, halfInning: 'top', atBatIndex: 65 } },
+      { ...base, id: 'chronology-new', eventTime: null, lastSeen: 1, review: { ...base.review, description: 'Later at bat', inning: 8, halfInning: 'top', atBatIndex: 66 } },
+    ];
+    dom.window.ReplayFeed.setFilter('all');
+    const chronologicalRows = [...doc.querySelectorAll('#feed-list .feed-row:not(.flagged-row)')];
+    assert(chronologicalRows[0].textContent.includes('Later at bat'), 'when event timestamps are absent, official at-bat chronology must remain stable');
     st.entries = saved;
     dom.window.ReplayFeed.setFilter('all');
   });

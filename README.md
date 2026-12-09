@@ -77,8 +77,8 @@ mlb.com uses, re-implemented from scratch in vanilla HTML/CSS/JS.
     on a home-run/boundary review MLB may instead place runners. A boundary review
     with no currently credited run says “score impact pending” and does not invent
     an alternate score. If the page opens only after resolution, it shows an
-    attributable official Actual-after score when available and leaves an unavailable
-    Before value blank rather than adding a routine tracker warning. A later
+    attributable official Actual-after score when available and leaves unavailable
+    Before/Possible values blank rather than adding a routine tracker warning. A later
     end-of-plate-appearance score is not assigned to an earlier pitch review.
     MLB timestamps are displayed to the second. When only the containing play has a
     timestamp, the row labels it “Play end” rather than claiming an exact review time;
