@@ -25,21 +25,24 @@ blank and flagged, per the standing rule.
 ## 2. Line-by-line findings for the shipped changes
 
 > **Integration note (this session):** during the final rebase, parallel sessions
-> `arena-90f895b4` / `arena-4f4caef0` had already landed overlapping AU-4…AU-8 work on `main`
-> (PRs #19, #20, #22, #23). Every conflict was resolved **without discarding either side**:
-> the landed implementations (raindrop cue + `sound-test-btn`, `mirrorScoringRows` → isolated
-> `ScoringLog` (`rows`/`record`/`clear`), `scoring.html`, `official.js` state capture,
-> `metaData.timeStamp` poll gate, counter-cache-from-slate) were kept, and this session's unique
-> pieces were ported on top (hydrated-slate 5 s throttle + in-place status merge, one-slot
-> chime cooldown queue, ABS pitch challenges chime, `stateBefore`/`stateAfter` alongside the
-> landed `eventState`/`gameStateAtEvent`, nav links, tests). Both test suites pass together:
-> **92 passed, 0 failed**.
+> `arena-90f895b4` / `arena-4f4caef0` / `arena-efe67108` had already landed overlapping
+> AU-4…AU-8 work on `main` (PRs #19, #20, #22, #23, #24). Every conflict was resolved
+> **without discarding either side**: the landed implementations (lean
+> `FEED_SCHEDULE_FIELDS` schedule projection, raindrop cue + `sound-test-btn`,
+> `captureState` before/after snapshots, `mirrorScoringRows` → isolated `ScoringLog`
+> (`rows`/`record`/`clear`), `scoring.html`, `official.js`, `metaData.timeStamp` poll
+> gate, counter-cache-from-slate) were kept, and this session's unique pieces were ported
+> on top (one-slot chime cooldown queue so mid-cue alerts are delayed not dropped, the
+> re-added resolution chime for live outcome changes, nav links, tests). This session's
+> 5 s hydrated-schedule throttle was superseded by the landed lean projection (smaller
+> payload every 250 ms cycle, always fresh) and dropped accordingly. All three sessions'
+> test suites pass together: **98 passed, 0 failed**.
 
 | Area | Review result | Official basis |
 |---|---|---|
 | Event timestamps (AU-2) | Rows carry `about.startTime`/`endTime` from `playByPlay` (`eventTimeIso` / `eventTime`); fallback labels are explicit ("Play end"), never a retrieval clock; `Official.clockText` renders UTC + venue-local (`R4`, `R4b`). | S2, S5 |
 | Ordering (AU-3) | `newestEventFirst()` sorts on the event-time value; the repaint signature excludes `lastSeen` (retrieval time) so polls never re-sort. | S5 |
-| Latency (AU-4) | 250 ms scan / 125 ms status sweep; hydrated schedule refresh capped at 1 per 5 s (`SCHEDULE_REFRESH_MS = 5000`) with lean `slateStatus` merged in place; review-priority fetch ordering; official manager-challenge counters ride the slate (`R5`/`R5b`); landed 90-byte `metaData.timeStamp` gate skips redundant full downloads (PBP2-016); `diffPatch` delta transport flagged as PBP2-018. | S5 family, S4 |
+| Latency (AU-4) | 250 ms scan on the landed lean schedule projection (`FEED_SCHEDULE_FIELDS` + `hydrate=review` — no probablePitcher/linescore/decisions on the feed poll, E-4); 125 ms status sweep; review-priority fetch ordering; official manager-challenge counters ride the slate (`R5`/`R5b`); landed 90-byte `metaData.timeStamp` gate skips redundant full downloads (PBP2-016); `diffPatch` delta transport flagged as PBP2-018. | S5 family, S4 |
 | Alert sound (AU-5) | Landed ~2.6 s WebAudio raindrop cue (`playRaindrop`, `R6`/`R6b`), `sound-test-btn` reports the result in the status line without touching the toggle (`R6`); this session added the one-slot cooldown queue (`SOUND_COOLDOWN_MS = 3500`) so an event arriving mid-cue is delayed, never dropped; every alert class chimes **including ABS pitch challenges**. No value here is sourced from MLB — it is a UX feature, documented as such. | n/a (site feature) |
 | State capture (AU-6) | Landed `eventState` / `gameState` / `gameStateAtEvent` plus this session's `stateBefore` / `stateAfter`, all built only from fields present in the official play payload (`score`, `count`, `outs`, `batter`, `pitcher`, `inning`, `halfInning`); the event half is stamped with the official `endTime`, the resolution half honestly labels `observedAt`. Missing fields stay absent — never filled in (`R7`). | S5 |
 | Scoring Log isolation (AU-7) | Landed `mirrorScoringRows` appends into the isolated `mlbp.scoringlog.<date>` namespace only (`rows`, `record`, `clear` with `clearedIds`); server store lives in its own `data/scoring-log/` directory with its own SSE channel; no code path from the Scoring Log touches the chime/alert feed log. Verified by smoke checks AU-7 ×2 and `R8`. | code-level |

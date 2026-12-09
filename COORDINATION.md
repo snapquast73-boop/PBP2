@@ -32,7 +32,9 @@ literally — all work happens on the Arena branch and is logged here.
 
 **Rebase integration log (protocol: never discard another session's work):**
 the final `git pull --rebase` absorbed parallel sessions `arena-90f895b4` /
-`arena-4f4caef0` (PRs #19, #20, #22, #23), which had landed overlapping AU-4…AU-8 work.
+`arena-4f4caef0` / `arena-efe67108` (PRs #19, #20, #22, #23, #24), which had landed
+overlapping AU-4…AU-8 work — including a third integration pass (session `efe67108`,
+E-series) whose lean schedule projection and `captureState` model became the base.
 Conflicts in `reviews-feed.js` (8), `reviews.js`, `game.html`, `index.html`,
 `reviews.html`, `restoration-check.mjs`, plus add/add on `scoring-log.js`,
 `scoring-page.js`, `scoring.html`, were resolved by **keeping the landed
@@ -40,12 +42,15 @@ implementations** (raindrop cue + `sound-test-btn`, `mirrorScoringRows` → isol
 `ScoringLog` with `rows`/`record`/`clear`/`clearedIds`, `scoring.html` with UTC +
 venue-local instants and per-row official source links, `official.js` state capture,
 90-byte `metaData.timeStamp` poll gate, counter-cache-from-slate) **and porting this
-session's unique pieces on top**: hydrated-slate 5 s refresh throttle
-(`SCHEDULE_REFRESH_MS`) with in-place lean-status merge, one-slot chime cooldown queue
-(`SOUND_COOLDOWN_MS = 3500`, mid-cue alerts delayed not dropped), ABS pitch challenges
-chime, `stateBefore`/`stateAfter` beside the landed `eventState`/`gameStateAtEvent`,
-nav links, `audit/line-by-line-review-2026-12-09.md`, flagged `PBP2-014` evidence
-extension + new `PBP2-018`, and the AU regression checks. In `server.mjs` the duplicated
+session's unique pieces on top**: one-slot chime cooldown queue
+(`SOUND_COOLDOWN_MS = 3500`, mid-cue alerts delayed not dropped), the re-added
+resolution chime (a live outcome change is an alerted event; the landed side had
+dropped it), nav links, `audit/line-by-line-review-2026-12-09.md`, flagged `PBP2-014`
+evidence extension + new `PBP2-018`, and the AU regression checks. This session's
+5 s hydrated-schedule throttle was **superseded** by the landed lean projection
+(`FEED_SCHEDULE_FIELDS` + `hydrate=review` on every 250 ms scan, E-4) — strictly
+better (smaller payload every cycle, always fresh, no status-merge needed), so the
+throttle and its test were dropped rather than forced back in. In `server.mjs` the duplicated
 scoring-store blocks from both sides were collapsed to the landed `data/scoring-log/`
 store + routes (this session's flat-path duplicate and its duplicate SSE channel
 removed; the accidentally-overlapping `broadcastFeedLog`/`sseWrite` block restored
@@ -63,11 +68,12 @@ flagged rows were removed.
 - **AU-2/AU-3** — official `about.startTime`/`endTime` event times (`eventTimeIso`,
   `Official.clockText` UTC + venue-local), `newestEventFirst` ordering, retrieval time
   excluded from the repaint signature.
-- **AU-4** — 250 ms scan / 125 ms sweep; hydrated schedule refresh throttled to 5 s with
-  lean `slateStatus` merged in place; review-priority fetch ordering; official
-  manager-challenge counters ride the slate; landed `metaData.timeStamp` 90-byte poll
-  gate (PBP2-016); `MLB.gameDiffPatch`/`gameTimeStamp` helpers exposed; official
-  `diffPatch` delta transport flagged as PBP2-018.
+- **AU-4** — 250 ms scan on the landed lean schedule projection
+  (`FEED_SCHEDULE_FIELDS` + `hydrate=review`, no probablePitcher/linescore/decisions),
+  125 ms sweep with official counters riding the slate (`R5`/`R5b`), review-priority
+  fetch ordering, landed 90-byte `metaData.timeStamp` poll gate (PBP2-016),
+  `MLB.gameDiffPatch`/`gameTimeStamp` helpers exposed; official `diffPatch` delta
+  transport flagged as PBP2-018.
 - **AU-5** — landed ~2.6 s WebAudio raindrop cue + `sound-test-btn` (status-line
   report, toggle-independent) + this session's one-slot cooldown queue so alerts inside
   the window are delayed, never dropped; chime for **every** alerted event including
@@ -101,8 +107,8 @@ flagged rows were removed.
 
 | Gate | Result |
 |---|---|
-| `npm test` (smoke + jsdom suite, both sessions' checks) | **92 passed, 0 failed** |
-| `node tests/run-all.mjs` | PASS — syntax, link-check (118 refs), contract-check (7 pages), jsdom-render, props-provenance |
+| `npm test` (smoke + jsdom suite — this session's AU checks + all three sessions' E/R/G checks) | **98 passed, 0 failed** |
+| `node tests/run-all.mjs` | PASS — syntax, link-check (123 refs), contract-check (7 pages), jsdom-render, props-provenance |
 | `node tools/restoration-check.mjs` | ALL CHECKS PASSED (incl. `/scoring.html`, `/findings.html`, `/scoring`, `POST+GET /api/scoring-log` round-trip, `/.git/HEAD` → 403) |
 | Official endpoints fetched this session | `eventTypes` (S1), `playByPlay` 823088 (S2/S5), `feed/live/timestamps` (S3), `feed/live/diffPatch` (S4) — URLs in the audit doc |
 
