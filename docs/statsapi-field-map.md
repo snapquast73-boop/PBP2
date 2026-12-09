@@ -98,3 +98,24 @@ projection, so nothing could be flattened by the request). A nested `team` objec
 but **no team names and no logos**. Fixed by accepting both shapes (`teamNode()` in
 `assets/js/game.js`), and `tests/jsdom-render-test.mjs` now fails if the header loses either team
 name (`game: header shows both teams`) or the logo request (`game: team logos requested`).
+
+## 19. Live-feed pass — event clock, official state, pitch counts (2026-12-09)
+
+> Session `arena/edbd8366-pbp2`. Every shape below was read from the live official endpoint on **2026-12-09**
+> and is used by `assets/js/reviews-feed.js`, `assets/js/scoring-log.js` and `assets/js/api.js`.
+> The site was in the offseason that day (no game in progress), so in-game *behaviour* is marked unverified
+> on `flagged.html` §18.3; the *shapes* are verified.
+
+| # | What the client reads | Verified official shape | Official source |
+|---|---|---|---|
+| 19.1 | Official event clock of a play (feed ordering + row timestamp) | `allPlays[i].about.startTime` / `about.endTime`, ISO-8601 with milliseconds — `"2026-08-01T20:12:10.802Z"` / `"2026-08-01T20:13:17.210Z"` (823109 play 0) | [`game/823109/playByPlay`](https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,hasReview,result,eventType) |
+| 19.2 | Official event clock of a pitch-level event (ABS / boundary) | `playEvents[n].startTime` / `endTime`, same format — `"2026-08-29T01:41:34.682Z"` (824960 play 0, `isPitch: true`) | [`game/824960/playByPlay`](https://statsapi.mlb.com/api/v1/game/824960/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,isComplete,playEvents,index,isPitch) |
+| 19.3 | Official game state snapshot (score, count, outs, batter, pitcher, bases, inning, status) | `liveData.linescore{currentInning,currentInningOrdinal,inningState,inningHalf,isTopInning,balls,strikes,outs,teams.home/away.runs,offense{batter,first,second,third},defense{pitcher}}` — observed `balls:1, strikes:2, outs:3`, `away.runs:4`, `home.runs:3`, `offense.batter "Lawrence Butler"`, `defense.pitcher "Alex Hoppe"` | [`game/824960/linescore`](https://statsapi.mlb.com/api/v1/game/824960/linescore?fields=currentInning,currentInningOrdinal,inningState,isTopInning,balls,strikes,outs,teams,away,home,runs,offense,defense,batter,pitcher,first,second,third,id,fullName) · [`feed/live` projection](https://statsapi.mlb.com/api/v1.1/game/824960/feed/live?fields=gameData,status,liveData,linescore,currentInning,currentInningOrdinal,inningState,balls,strikes,outs,teams,runs,offense,defense,batter,pitcher,first,second,third,id,fullName) |
+| 19.4 | Official pitch count (team + pitcher on the mound) | `teams.{away,home}.teamStats.pitching.numberOfPitches` = `133` / `173`; per pitcher `teams.{side}.players.ID<id>.stats.pitching.numberOfPitches`; current arm = last id of `teams.{side}.pitchers[]` | [`game/824960/boxscore`](https://statsapi.mlb.com/api/v1/game/824960/boxscore?fields=teams,away,home,team,id,teamStats,pitching,numberOfPitches) |
+| 19.5 | Review-bearing plays used as the deterministic fixture clock | 823109 (MIN @ SEA, `Final`) has `hasReview: true` on `atBatIndex` 26 / 48 / 53 / 70 with the clocks `21:12:15.095Z` / `22:00:10.285Z` / `22:13:32.620Z` / `23:03:24.239Z` | [`schedule 2026-08-01`](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-01&fields=dates,date,games,gamePk,teams,away,home,team,name,status,detailedState) · [`823109 playByPlay`](https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,hasReview,result,eventType) |
+| 19.6 | The API's own undecided-ruling event types (separate scoring log) | `os_ruling_pending_primary` / `os_ruling_pending_prior`, description “Official Scorer Ruling Pending” | [`/api/v1/eventTypes`](https://statsapi.mlb.com/api/v1/eventTypes) |
+
+**Why the clock matters for the product:** ordering by the browser's own `Date.now()` made rows move up and down the
+feed on every poll. `compareByEventTime()` orders by the official clock (newest first) and falls back to the stable
+`gamePk / atBatIndex / id` only when MLB has not published a clock; observation time is kept as a tooltip and in the log
+for latency checks, never as the row time.

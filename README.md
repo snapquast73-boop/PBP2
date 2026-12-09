@@ -299,6 +299,44 @@ data, it shows the league baseline instead of pretending the estimate is persona
 The same cached model powers the live at-bat card, Props & Matchup tab, and PBP chips;
 for archived games the request is scoped to the feed's game season.
 
+## Live-feed pass — official event clock, state capture, alert sound, scoring log (2026-12-09)
+
+Session `arena/edbd8366-pbp2`. Field-level sources: [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md) §19;
+owner-facing claim table and the still-unverified items: [`flagged.html`](flagged.html) §18.
+
+**Ordering and timestamps (the feed no longer moves).** Every feed row is ordered and stamped by the *official event
+clock* MLB publishes — `allPlays[i].about.startTime` / `endTime` and `playEvents[n].startTime` / `endTime`, ISO-8601
+with milliseconds (e.g. `2026-08-01T22:13:32.620Z`). Newest event first; ties fall back to game/at-bat/event id, never to
+when this browser happened to poll. The old behaviour — sorting on `lastSeen` and printing the retrieval time — is what
+made rows jump up and down between refreshes.
+
+**Latency.** One round-trip per game per scan (play-by-play and official state requested together), 200 ms rescan for
+live games, 125 ms official status sweep, 1 s official-state pass, 10 parallel game fetches, and an out-of-band fetch the
+moment the status code flips to a review. In-game latency itself stays *unverified* while MLB is in the offseason.
+
+**Alert sound.** A 3.0 s rain-drop generated in the browser (filtered noise patter plus eight soft sine drops with an
+echo tail), one chime per alerted event, a toggle that previews on enable, and a separate **Test** button that replays it
+without changing the setting.
+
+**Official game state, before and after.** Every second each live game's official state is recorded — score, count, outs,
+batter, pitcher, runners on base, inning, status — with its own ISO stamp. Each alert stores a before/after pair: *before*
+is the newest observation at or before the event clock, *after* is the state when the alert fired. Official pitch counts
+(`teams.{side}.teamStats.pitching.numberOfPitches`, and the current arm from the box score) are attached on a slower
+cadence **with their own observation time**, because the box score is a much heavier document. Captures survive a refresh.
+
+**Official scoring pending / changes, kept separate.** [`scoring.html`](scoring.html) logs `os_ruling_pending_primary` /
+`os_ruling_pending_prior` plays and their later rulings, plus every completed play whose official classification
+(eventType / out / outs) changes, in their own persistent tables. It has its own storage key
+(`mlbp.scoringlog.<date>`, 14 dates), its own 2 s scan loop, and its own optional server file
+(`data/scoring-log-<date>.json`, `POST /api/scoring-log`) so nothing in the scoring log can delay or disturb an alert.
+Every row carries the official event clock and an official source link; a value MLB has not published stays blank and is
+marked *— unverified*.
+
+**Removed from the product UI.** The tracker no longer prints `Before-review score was not observed for 823088:66:p:MC
+(page opened after the ruling).` or payload prose such as `Official payload: reviewType MC · inProgress false · …`.
+An unobserved Before score is simply `—`; the observation itself is still kept in the audit trail on
+[`scoring.html`](scoring.html) and in [`flagged.html`](flagged.html).
+
 ## Project structure
 
 ```
@@ -306,6 +344,7 @@ for archived games the request is scoped to the feed's game season.
 ├── index.html                 # Scoreboard page (all games for a date; ?date=YYYY-MM-DD)
 ├── game.html                  # Game page (?gamePk=<id>)
 ├── reviews.html               # All-games Replay Feed (?date=YYYY-MM-DD; live review feed)
+├── scoring.html               # Official Scoring Log (?date=YYYY-MM-DD) — pending rulings + scoring changes
 ├── 404.html
 ├── flagged.html               # ⚑ Flagged for Review — irregularities + official source links
 ├── assets/
@@ -317,6 +356,7 @@ for archived games the request is scoped to the feed's game season.
 │       ├── reviews-feed.js    # All-games Replay Feed logic (diff helpers + page)
 │       ├── scoreboard.js      # Scoreboard page logic
 │       ├── feed-log.js        # Per-date feed log: localStorage + optional server.mjs sync/SSE
+│       ├── scoring-log.js     # Separate persistent official-scoring log (own storage, own loop)
 │       ├── props.js           # Two-sided hit model, stat cache, Props & Matchup tab
 │       └── game.js            # Game page logic (live "at bat" module, linescore, box, PBP)
 ├── server.mjs                 # Optional zero-dependency persistence server (static + feed log)

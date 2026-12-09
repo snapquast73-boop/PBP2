@@ -204,3 +204,38 @@ Independent verification performed after merging concurrent PBP2 copy work (`PR 
 | Upstream original repo re-check | `buffedlizard55-lab/MLB-Live-PBP` returns HTTP 404 on `2026-12-07` | [GitHub API `buffedlizard55-lab/MLB-Live-PBP`](https://api.github.com/repos/buffedlizard55-lab/MLB-Live-PBP) | Unverified (upstream 404) |
 | Line-by-line code findings (`PBP2-F1`–`PBP2-F13`) | `sweepStatus()` missing `dateSeq` (`scoreboard.js:167`), stale `45 days` comment vs `-180` (`scoreboard.js:203-210`), idle `250ms`/`125ms` polling (`reviews-feed.js:494`, `game.js:950`), both-teams summary on uncharged rows (`reviews-feed.js:775-776`), `30s` footer vs `1/2.5/15s` grace (`reviews.html:101`), `props.js:366` `Form` shift using `preSeason` instead of `prob`, missing `v1.0.0-stable-checkpoint` tag in `PBP2`, offseason live-alert limits | [PBP2 `flagged.html` §15c](https://snapquast73-boop.github.io/PBP2/flagged.html) · [MLB `gameStatus`](https://statsapi.mlb.com/api/v1/gameStatus) | Flagged (baseline kept byte-identical to `LIVPBP@5c02527d`) |
 
+
+---
+
+## 19. Live-feed pass (session `arena/edbd8366-pbp2`, 2026-12-09)
+
+Scope: the Replay Feed's ordering and timestamps, alert latency, alert sound, second-level official state capture, and a
+separate persistent official-scoring log. Field-level sources: [`docs/statsapi-field-map.md`](statsapi-field-map.md) §19.
+Owner-facing table of every claim + what is still unverified: [`flagged.html`](../flagged.html) §18.
+
+### 19.1 What changed
+
+| Area | Before | After |
+|---|---|---|
+| Row order | `lastSeen` (`Date.now()` of the browser) — rows re-sorted on every poll | official event clock (`about`/`playEvents` `startTime`/`endTime`), newest first, stable ties |
+| Row timestamp | retrieval time (`toLocaleTimeString(lastSeen)`) | official event time to the second; “time not published” when absent |
+| Tracker wording | `Before-review score was not observed for 823088:66:p:MC (page opened after the ruling).`, “Official payload credits …” | plain `—` for an unobserved value; no ids, keys or payload flags in the UI |
+| Cadence | 250 ms live rescan, 6 parallel, separate counter fetch | 200 ms rescan, 125 ms status sweep, 1 s state pass, 10 parallel, one round-trip per game per scan |
+| Alert sound | 1.5 s five-tone arpeggio, 2.5 s cooldown | 3.0 s rain-drop (noise patter + 8 drops, echo), toggle previews, separate **Test** button, 600 ms burst guard |
+| Game state | score triple only | official state every second (score, count, outs, batter, pitcher, bases, inning, status) + before/after pair per alert, persisted; pitch counts on a 10 s cadence with their own stamp |
+| Scoring pending / changes | Replay Feed rows mixed with alerts | own page `scoring.html`, own storage (`mlbp.scoringlog.<date>`, 14 dates), own 2 s loop, own server file/route; pending → ruled transitions recorded |
+
+### 19.2 Checks run on the branch before the pull request
+
+```text
+npm test                          -> 80 passed, 0 failed   (69 previous + 11 new §[16]/§[17])
+node tests/run-all.mjs            -> syntax OK · link-check 58 refs OK · contract-check OK
+                                     jsdom 52/52 · props provenance 5/5
+node tools/restoration-check.mjs  -> ALL CHECKS PASSED (incl. local server + /api/feed-log round trip)
+```
+
+### 19.3 Not verified (blank, not guessed)
+
+Live in-game latency, a real raised before/after pair, and a real-time scoring change could not be observed on
+2026-12-09 because MLB had no game in progress (last completed 2026-10-28; next scheduled 2027-02-19). They are marked
+unverified on `flagged.html` §18.3 with the official schedule links.

@@ -56,6 +56,10 @@
         jump to <a href="#pbp2-audit-bd815b0d"><strong>§17. Targeted live-readiness fixes &amp; table-link audit</strong></a>
         for fixes resolving <code>PBP2-001</code>…<code>PBP2-013</code> (including <code>startTimeTBD</code>,
         <code>counterRegression</code>, <code>FeedLog.openStream</code>, <code>Props</code> Form points, and 18 added table source links).
+        For the <strong>2026-12-09 live-feed pass</strong> (official event clock instead of fetch time, stable newest-first
+        ordering, latency, the 3-second raindrop with Test button, second-level before/after state capture and the separate
+        scoring log) jump to <a href="#pbp2-live-feed-2026-12-09"><strong>§18. Live-feed event clock, latency, alert sound,
+        state capture &amp; separate scoring log</strong></a>.
       </p>
     </div>
 
@@ -1636,6 +1640,171 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
       <code>npm test</code> → 69 passed, 0 failed (incl. 5 new regression checks in §[14]) ·
       <code>node tests/run-all.mjs</code> → syntax OK · link-check OK · contract-check OK · 47/47 jsdom · 5/5 props provenance ·
       <code>server.mjs</code> HEAD 404 empty body + missing-<code>review</code> history merge verified.
+    </p>
+
+    <h2 id="pbp2-live-feed-2026-12-09">18. Live-feed event clock, latency, alert sound, state capture &amp; separate scoring log (session <code>arena/edbd8366-pbp2</code>, 2026-12-09)</h2>
+    <p>
+      Every row below was checked against an official MLB source on <strong>2026-12-09</strong> and links it.
+      Where a value could not be confirmed, the cell is left blank and the row says so. The site was in the MLB
+      offseason that day, so anything that can only be observed during live play is marked
+      <span class="status-unverified">unverified</span> rather than claimed.
+    </p>
+
+    <h3>18.1 Official payload fields this pass reads, and the response that proves them</h3>
+    <table>
+      <thead>
+        <tr><th>#</th><th>What the app needs</th><th>Verified official shape</th><th>Official source</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td class="wrap">The second an event happened (feed ordering + row timestamp)</td>
+          <td class="wrap"><code>allPlays[i].about.startTime</code> / <code>about.endTime</code>, ISO-8601 with milliseconds — observed <code>"2026-08-01T20:12:10.802Z"</code> / <code>"2026-08-01T20:13:17.210Z"</code> on play 0 of game 823109</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,hasReview,result,eventType" target="_blank" rel="noopener">game/823109/playByPlay</a></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td class="wrap">The second a pitch-level event happened (ABS / boundary reviews)</td>
+          <td class="wrap"><code>allPlays[i].playEvents[n].startTime</code> / <code>endTime</code>, same ISO-8601-with-ms format — observed <code>"2026-08-29T01:41:34.682Z"</code> on game 824960 play 0</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824960/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,isComplete,playEvents,index,isPitch" target="_blank" rel="noopener">game/824960/playByPlay</a></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td class="wrap">Official game state at one instant (score, count, outs, batter, pitcher, bases, inning)</td>
+          <td class="wrap"><code>liveData.linescore{currentInning,currentInningOrdinal,inningState,isTopInning,balls,strikes,outs,teams.home/away.runs,offense{batter,first,second,third,pitcher},defense{pitcher}}</code> — observed <code>balls:1, strikes:2, outs:3</code>, <code>teams.away.runs:4</code>/<code>teams.home.runs:3</code>, <code>offense.batter "Lawrence Butler"</code>, <code>defense.pitcher "Alex Hoppe"</code></td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824960/linescore?fields=currentInning,currentInningOrdinal,inningState,inningTop,isTopInning,balls,strikes,outs,teams,away,home,runs,offense,defense,batter,pitcher,first,second,third,id,fullName" target="_blank" rel="noopener">game/824960/linescore</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/824960/feed/live?fields=gameData,status,liveData,linescore,currentInning,currentInningOrdinal,inningState,balls,strikes,outs,teams,runs,offense,defense,batter,pitcher,first,second,third,id,fullName" target="_blank" rel="noopener">feed/live projection</a></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td class="wrap">Official pitch count (per team and for the pitcher on the mound)</td>
+          <td class="wrap"><code>teams.{away,home}.teamStats.pitching.numberOfPitches</code> — observed <code>133</code> (away) / <code>173</code> (home) on game 824960; per-pitcher at <code>teams.{side}.players.ID&lt;id&gt;.stats.pitching.numberOfPitches</code>; the current arm is the last id in <code>teams.{side}.pitchers[]</code></td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824960/boxscore?fields=teams,away,home,team,id,teamStats,pitching,numberOfPitches" target="_blank" rel="noopener">game/824960/boxscore</a></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td class="wrap">Official-scorer pending rulings and the separate scoring log</td>
+          <td class="wrap"><code>os_ruling_pending_primary</code> / <code>os_ruling_pending_prior</code>, described “Official Scorer Ruling Pending” (already verified in §2 row 12; re-read 2026-12-09)</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/eventTypes" target="_blank" rel="noopener">/api/v1/eventTypes</a></td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td class="wrap">A real review event to regress the parser against</td>
+          <td class="wrap">Game 823109 is <code>Final</code> (MIN @ SEA) and publishes <code>hasReview: true</code> on <code>atBatIndex</code> 26, 48, 53 and 70; its play clocks are <code>21:12:15.095Z</code>, <code>22:00:10.285Z</code>, <code>22:13:32.620Z</code>, <code>23:03:24.239Z</code> (used as the deterministic fixture clock)</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-08-01&amp;fields=dates,date,games,gamePk,teams,away,home,team,name,status,detailedState" target="_blank" rel="noopener">schedule 2026-08-01</a> · <a href="https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,hasReview,result,eventType" target="_blank" rel="noopener">823109 playByPlay</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>18.2 What changed (line by line)</h3>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>File / location</th><th>Confirmed value / observation</th><th>Change made</th><th>Official source</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>E-1</td>
+          <td class="wrap"><code>assets/js/reviews-feed.js</code> (ingest + renderRow), <code>assets/js/game.js</code> (review cards)</td>
+          <td class="wrap">The row printed <code>Before-review score was not observed for 823088:66:p:MC (page opened after the ruling).</code> — a database key plus the page's own bookkeeping — and the game page chip carried payload prose (“Official payload credits these scoring movements…”).</td>
+          <td class="wrap">Removed from the product UI. An unobserved Before score is now a plain <code>—</code>. The observation itself is still recorded (audit trail on <code>scoring.html</code> §“Observation notes” and <code>flagged.html</code>), never re-invented. No payload keys, ids or flags are rendered anywhere in the feed.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/arena/edbd8366-pbp2/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>E-2</td>
+          <td class="wrap"><code>assets/js/reviews-feed.js</code> (<code>compareByEventTime</code>, <code>entryEventTime</code>), <code>assets/js/reviews.js</code> (<code>eventTimeOf</code>), <code>assets/js/api.js</code> (<code>formatEventTime</code>/<code>formatEventStamp</code>)</td>
+          <td class="wrap">Rows were ordered by <code>lastSeen</code> (<code>Date.now()</code> of the browser) and stamped with <code>new Date(entry.lastSeen).toLocaleTimeString()</code>, so each poll re-sorted the list — the “events jumping all over” behaviour.</td>
+          <td class="wrap">Ordering and the timestamp now come from the official event clock (row 1/2 above): newest event first, ties broken by game/at-bat/event id, never by observation time. A row that has no published clock yet says “time not published”. Regression checks: <code>npm test</code> §[16].</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime" target="_blank" rel="noopener">official clock</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+        <tr>
+          <td>E-3</td>
+          <td class="wrap"><code>assets/js/reviews-feed.js</code> (<code>SCAN_MS</code>, <code>STATUS_SWEEP_MS</code>, <code>STATE_MS</code>, <code>FETCH_CONCURRENCY</code>, <code>fetchGame</code>)</td>
+          <td class="wrap">Live rescan was 250 ms with 6 parallel fetches and a second per-game request for counters.</td>
+          <td class="wrap">One round-trip per game per scan (play-by-play + official state in parallel), live rescan 200 ms, status sweep 125 ms, state pass 1 s, parallelism 10, and an out-of-band fetch the moment the status code flips to a review.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823109/feed/live" target="_blank" rel="noopener">feed/live</a> · <a href="https://statsapi.mlb.com/api/v1/game/823109/playByPlay" target="_blank" rel="noopener">playByPlay</a></td>
+          <td class="status-flag">Implemented — live latency <span class="status-unverified">unverified</span> (offseason, no game to observe)</td>
+        </tr>
+        <tr>
+          <td>E-4</td>
+          <td class="wrap"><code>assets/js/reviews-feed.js</code> (<code>playRaindrop</code>), <code>reviews.html</code> (<code>#sound-toggle-btn</code>, <code>#sound-test-btn</code>)</td>
+          <td class="wrap">The old chime was a 1.5 s five-tone arpeggio with a 2.5 s cooldown.</td>
+          <td class="wrap">Replaced with a 3.0 s rain-drop (filtered noise patter + eight soft sine drops, echo tail), generated in the browser — no audio file. Toggle previews on enable; a separate <strong>Test</strong> button replays it without changing the setting. Every alerted event (challenges, manager challenges, umpire/crew-chief reviews, boundary calls, pending rulings, scoring changes, run-at-risk) gets one chime.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/95455b85621794e7057b8a7871620588694ebbbe/reviews.html" target="_blank" rel="noopener">reviews.html @ base</a> (button title) · <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API" target="_blank" rel="noopener">Web Audio API</a></td>
+          <td class="status-ok">Implemented — audibility by ear <span class="status-unverified">unverified</span></td>
+        </tr>
+        <tr>
+          <td>E-5</td>
+          <td class="wrap"><code>assets/js/reviews-feed.js</code> (<code>snapshotState</code>, <code>statePass</code>, <code>captureAlertState</code>), <code>assets/js/feed-log.js</code>, <code>assets/js/api.js</code> (<code>liveState</code>)</td>
+          <td class="wrap">No official game state was captured before/after an alert; only a score triple was kept.</td>
+          <td class="wrap">Every second, each live game's official state is recorded (score, count, outs, batter, pitcher, bases, inning, status) with its own ISO stamp, and each alert stores a before/after pair: <em>before</em> = newest observation at or before the event clock, <em>after</em> = the state when the alert fired. Official pitch counts are attached with their own observation stamp (row 4). The captures are persisted with the feed log.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824960/linescore" target="_blank" rel="noopener">linescore</a> · <a href="https://statsapi.mlb.com/api/v1/game/824960/boxscore?fields=teams,away,home,team,id,teamStats,pitching,numberOfPitches" target="_blank" rel="noopener">boxscore pitch counts</a></td>
+          <td class="status-flag">Implemented — a live before/after pair <span class="status-unverified">unverified</span> (no live game on 2026-12-09)</td>
+        </tr>
+        <tr>
+          <td>E-6</td>
+          <td class="wrap"><code>scoring.html</code> (new), <code>assets/js/scoring-log.js</code> (new), <code>server.mjs</code> (<code>/api/scoring-log</code>)</td>
+          <td class="wrap">Pending rulings and scoring changes only existed as Replay Feed rows, mixed in with alerts.</td>
+          <td class="wrap">New page with two persistent tables (pending, changes) plus an observation-note audit trail. Own storage key <code>mlbp.scoringlog.&lt;date&gt;</code> (14 dates), own scan loop (2 s), own server file <code>data/scoring-log-&lt;date&gt;.json</code> and route <code>/api/scoring-log</code>, so a scoring change cannot delay or disturb an alert. Every row carries the official event clock and an official source link; blanks are marked <em>— unverified</em>.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/eventTypes" target="_blank" rel="noopener">eventTypes</a> · <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">MLB scoring changes</a></td>
+          <td class="status-ok">Implemented &amp; tested</td>
+        </tr>
+        <tr>
+          <td>E-7</td>
+          <td class="wrap"><code>tools/smoke-test.mjs</code> §[16]/§[17], <code>tests/jsdom-render-test.mjs</code> §3d, <code>tests/contract-check.mjs</code></td>
+          <td class="wrap">No regression existed for ordering, event clock, state capture, the sound test button or the scoring log.</td>
+          <td class="wrap">Added 11 deterministic checks (event clock on every row, newest-first ordering, order stable across a re-poll, no payload bloat, audit note still recorded, before/after capture fields, pitch/format, sound toggle + Test, bounded persisted state ring, scoring-log table + refresh survival, scoring.html render).</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/arena/edbd8366-pbp2/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test.mjs</a></td>
+          <td class="status-ok">Fixed</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>18.3 Still flagged / unverified</h3>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Item</th><th>Why it cannot be confirmed</th><th>What the site does instead</th><th>Official source</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>E-U1</td>
+          <td class="wrap">Live alert latency (in-game)</td>
+          <td class="wrap">MLB had no game in progress on 2026-12-09 (last completed 2026-10-28; next scheduled 2027-02-19). The end-to-end delay from an MLB publish to a chime cannot be measured without a live game.</td>
+          <td class="wrap">Cadences are documented and deterministic; nothing claims a measured latency.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-12-09" target="_blank" rel="noopener">schedule 2026-12-09</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;startDate=2026-12-09&amp;endDate=2027-04-01&amp;fields=dates,date,totalGames" target="_blank" rel="noopener">2027 schedule</a></td>
+          <td class="status-unverified">Unverified (blank)</td>
+        </tr>
+        <tr>
+          <td>E-U2</td>
+          <td class="wrap">A real before/after official state pair raised by a live challenge</td>
+          <td class="wrap">Same reason: no live game, so the capture logic is exercised only by deterministic fixtures.</td>
+          <td class="wrap">The pair is stored per alert and survives a refresh; values come only from official payloads.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/824960/linescore" target="_blank" rel="noopener">linescore shape</a></td>
+          <td class="status-unverified">Unverified (blank)</td>
+        </tr>
+        <tr>
+          <td>E-U3</td>
+          <td class="wrap">A captured “scoring change” event produced by the official scorer during live play</td>
+          <td class="wrap">No live game on 2026-12-09, so no real-time reclassification could be observed. The detector is proved against two snapshots of official play payloads, not against a live edit.</td>
+          <td class="wrap">The separate log records the play's official clock and both official wordings; it does not claim a change that was not observed.</td>
+          <td class="wrap"><a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">MLB scoring changes</a></td>
+          <td class="status-unverified">Unverified (blank)</td>
+        </tr>
+        <tr>
+          <td>E-U4</td>
+          <td class="wrap">The sound's perceived pleasantness / loudness on a user's device</td>
+          <td class="wrap">Subjective and device-dependent; no official source can certify it.</td>
+          <td class="wrap">Generated at a fixed low volume with a 3.0 s envelope; a Test button lets the owner judge it without changing the setting.</td>
+          <td class="wrap"><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API" target="_blank" rel="noopener">Web Audio API</a></td>
+          <td class="status-unverified">Unverified (blank)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="color:var(--muted);font-size:13px">
+      Checks run on this branch before the pull request: <code>npm test</code> → 80 passed, 0 failed ·
+      <code>node tests/run-all.mjs</code> → syntax OK, link-check OK, contract-check OK, 52/52 jsdom, 5/5 props provenance ·
+      <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED (incl. local server + <code>/api/feed-log</code> round trip).
     </p>
 
   </main>

@@ -1099,6 +1099,33 @@ table.driver-table td.src-cell a:hover { color: var(--accent); }
   font-size: 12.5px;
 }
 
+/* ------------------------------------------------------------- landing hub */
+.hub {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 14px 16px 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+.hub-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--panel), var(--bg-2));
+  padding: 12px 14px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.hub-card:hover { border-color: var(--amber); transform: translateY(-1px); }
+.hub-icon { font-size: 20px; line-height: 1.2; }
+.hub-body { display: grid; gap: 3px; }
+.hub-title { font-weight: 650; font-size: 14px; color: #e8eef6; }
+.hub-sub { font-size: 12px; line-height: 1.5; color: var(--dim); }
+
 /* -------------------------------------------------------------- status line */
 .status-line {
   max-width: 1500px;
