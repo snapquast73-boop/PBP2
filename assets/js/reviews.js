@@ -341,6 +341,10 @@
           inning: inning,
           halfInning: halfInning,
           inningLabel: halfInningLabel(play),
+          /* MLB event time when present; never substitute polling/observation time. */
+          eventTime: (playIndex !== null && events[playIndex] &&
+            (events[playIndex].startTime || events[playIndex].endTime)) || about.startTime || null,
+          eventIndex: eventIndex,
           battingSide: battingSide,
           batter: {
             id: (play.matchup && play.matchup.batter && play.matchup.batter.id) || null,

@@ -624,9 +624,26 @@
     return true;
   }
 
+  function eventOrder(entry) {
+    var review = entry && entry.review || {};
+    /* Stable MLB play chronology: inning/half/at-bat/event position.
+     * Observation timestamps are deliberately excluded from event ordering. */
+    var inning = Number(review.inning) || 0;
+    var half = String(review.halfInning || '').toLowerCase().indexOf('bottom') === 0 ? 1 : 0;
+    var atBat = Number(review.atBatIndex);
+    var event = Number(review.eventIndex);
+    if (!isFinite(atBat)) atBat = 0;
+    if (!isFinite(event)) event = review.playIndex === null ? 999 : (Number(review.playIndex) || 0);
+    return inning * 1000000000 + half * 100000000 + atBat * 10000 + event;
+  }
+
   function visibleEntries() {
     return state.entries.filter(function (e) { return entryMatches(e, state.filter); })
-      .sort(function (a, b) { return (b.lastSeen || 0) - (a.lastSeen || 0); });
+      .sort(function (a, b) {
+        var delta = eventOrder(b) - eventOrder(a);
+        if (delta) return delta;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
   }
 
   function statsFor() {
@@ -812,7 +829,8 @@
           '<span>' + UI.esc(r.inningLabel || '') + '</span>' +
           (r.challengerSide && r.challengerSide !== 'unknown' && r.challenger
             ? '<span>Challenged by ' + UI.esc(r.challenger) + (r.challengerRole ? ' (' + UI.esc(r.challengerRole) + ')' : '') + '</span>' : '') +
-          '<span>' + new Date(entry.lastSeen || Date.now()).toLocaleTimeString() + '</span>' +
+          '<span>' + (entry.review && entry.review.eventTime ? 'Event ' + UI.esc(new Date(entry.review.eventTime).toLocaleTimeString()) : 'Event time unavailable') +
+            ' · observed ' + new Date(entry.lastSeen || Date.now()).toLocaleTimeString() + '</span>' +
           '<a href="https://statsapi.mlb.com/api/v1/game/' + encodeURIComponent(entry.gamePk) + '/playByPlay" target="_blank" rel="noopener" title="Official MLB StatsAPI play-by-play source">MLB API ↗</a>' +
         '</div>' +
         '<div class="feed-title">' + UI.esc((r.batter && r.batter.name) || '') +
