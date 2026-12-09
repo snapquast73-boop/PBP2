@@ -1185,3 +1185,33 @@ table.verify td.wrap { white-space: normal; min-width: 260px; }
   padding-left: 18px;
 }
 .flagged-list li { margin: 4px 0; }
+
+/* Landing dashboard (index.html): one compact card per category. */
+.dashboard {
+  margin: 10px 16px 0;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.dashboard summary { cursor: pointer; font-weight: 600; }
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  text-decoration: none;
+  color: inherit;
+}
+.dash-card:hover { background: rgba(255, 255, 255, 0.07); }
+.dash-title { font-weight: 700; }
+.dash-desc { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
