@@ -1747,6 +1747,45 @@ console.log('\n[15] session arena-90f895b4: official wording/time, scoring log, 
     assert(lines[1].includes('statsapi.mlb.com'), 'CSV row missing the official source URL');
   });
 
+  await check('PBP2-015: Official.snapshot base occupancy + additionalReviews + basesAfter extraction', () => {
+    const snap = dom3.window.Official.snapshot({
+      gameData: { status: { abstractGameState: 'Live' }, venue: { name: 'T-Mobile Park', timeZone: { id: 'America/Los_Angeles' } } },
+      liveData: {
+        linescore: {
+          currentInning: 9, currentInningOrdinal: '9th', inningState: 'Top', outs: 2, balls: 2, strikes: 2,
+          teams: { away: { runs: 3 }, home: { runs: 4 } },
+          offense: {
+            batter: { fullName: 'Jake Burger' }, pitcher: { fullName: 'Andrés Muñoz' },
+            first: { fullName: 'Jake Burger' },
+          },
+        },
+      },
+    });
+    assert(snap.score.away === 3 && snap.score.home === 4 && snap.outs === 2, 'linescore snapshot missing score/outs');
+    assert(snap.bases && snap.bases.first === 'Jake Burger' && snap.bases.second === '', 'snapshot bases missing 1B runner');
+    const line = dom3.window.Official.stateLine(snap);
+    assert(line.includes('1B Jake Burger'), 'stateLine should include occupied bases: ' + line);
+
+    const multi = dom3.window.Reviews.extractReviews([
+      {
+        about: { atBatIndex: 66, inning: 9, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true, endTime: '2026-09-10T22:40:35.578Z' },
+        result: { eventType: 'force_out', awayScore: 3, homeScore: 4, description: 'Dual review play.' },
+        count: { balls: 2, strikes: 2, outs: 2 },
+        matchup: { batter: { id: 669394, fullName: 'Jake Burger' }, pitcher: { id: 662253, fullName: 'Andrés Muñoz' }, postOnFirst: { id: 669394, fullName: 'Jake Burger' } },
+        reviewDetails: { reviewType: 'MC', inProgress: false, isOverturned: false, challengeTeamId: 140 },
+        additionalReviews: [{ reviewType: 'NE', inProgress: false, isOverturned: false }],
+        playEvents: [],
+      },
+    ], { gamePk: 823088, teams: { away: { id: 140, name: 'Texas Rangers' }, home: { id: 136, name: 'Seattle Mariners' } } });
+    assert(multi.length === 2 && multi[0].code === 'MC' && multi[1].code === 'NE', 'additionalReviews must be extracted');
+    assert(multi[0].eventState && multi[0].eventState.basesAfter && multi[0].eventState.basesAfter.first === 'Jake Burger', 'basesAfter must capture postOnFirst');
+  });
+
+  await check('PBP2-016: MLB.gameTimeStamp & MLB.gameDiffPatch helpers exposed on api.js', () => {
+    assert(typeof dom3.window.MLB.gameTimeStamp === 'function', 'MLB.gameTimeStamp missing');
+    assert(typeof dom3.window.MLB.gameDiffPatch === 'function', 'MLB.gameDiffPatch missing');
+  });
+
   scoringDom.window.close();
   dom3.window.close();
 }
