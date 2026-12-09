@@ -39,7 +39,11 @@
     <div class="feed-controls">
       <button id="sound-toggle-btn" class="btn btn-ghost" title="Toggle alert sound — a gentle ~2.6 s raindrop cue for new challenges/reviews/boundary calls, official-scorer pending rulings and official scoring changes (not routine ABS pitch challenges), and the same cue whenever an active review could remove a run already on the scoreboard">🔇 Sound Off</button>
       <button id="sound-test-btn" class="btn btn-ghost" title="Play the alert sound now to check that this browser can hear it — works whether alerts are on or off">🔔 Test sound</button>
+      <button id="latency-btn" class="btn btn-ghost" title="Measure, don't assume: one real (cache-bypassing) StatsAPI round trip plus the payload lag this page can actually observe. The API serves max-age=10 cached payloads, so no cadence can be fresher than that.">⏱ Latency</button>
       <button id="notify-toggle-btn" class="btn btn-ghost" title="Toggle desktop notifications for run-at-risk reviews — a popup the moment an active review could take a run off the scoreboard">⚪ Run Alerts Off</button>
+      <button id="speed-btn" class="btn btn-ghost" title="Alert scan cadence. Balanced re-reads every live game every 250 ms (fastest alert). Quiet re-reads every 1 s to cut request volume. The 125 ms official status sweep runs in both modes.">⚡ Speed: Balanced (250 ms)</button>
+      <button id="latency-btn" class="btn btn-ghost" title="Measure the real StatsAPI round trip and the observed payload lag right now, instead of assuming a number.">⏱ Latency</button>
+      <span id="latency-out" class="latency-out is-hidden"></span>
       <button id="refresh-btn" class="btn">Refresh</button>
       <span class="countdown" id="countdown" title="Seconds until the next poll"></span>
       <div class="live-pill" title="Polling the MLB StatsAPI">
@@ -58,6 +62,8 @@
     <nav id="feed-tabs" class="tabs" aria-label="Filter feed"></nav>
 
     <section id="feed-list" class="feed-list" aria-live="polite"></section>
+
+    <div id="latency-out" class="latency-out is-hidden" aria-live="polite"></div>
 
     <section id="flagged-strip" class="flagged-strip" aria-label="Provenance notes kept out of the alert rows"></section>
 
@@ -80,7 +86,12 @@
       manager challenges; <code>gameData.absChallenges.away/home.usedSuccessful/usedFailed/remaining</code>
       for ABS) — never derived by counting feed events, and never zero-filled when a counter is
       absent (e.g. pre-ABS seasons). A used-counter that moves backwards between polls is flagged
-      as an irregularity on the affected rows instead of being corrected or hidden. The score tracker separates the observed call-on-field score,
+      as an irregularity, never corrected or hidden. Rows are ordered by the official MLB event
+      time carried in the payload — never by when this page retrieved the data — so the newest
+      event sits at the top and a later poll cannot shuffle older rows; retrieval time is shown
+      muted as “observed”. Audit notes (a before-review score that was never observed, a counter
+      that moved backwards) are listed in the ⚑ Flagged for review panel below the feed and in
+      the log, so the tracker itself stays clean. The score tracker separates the observed call-on-field score,
       conditional possibilities, and an attributable official score after resolution when exposed.
       Possibilities use only runs tied to the reviewed event and are not predictions of the ruling
       or runner placement.
@@ -101,7 +112,11 @@
       (per MLB's own log, changes are made by the Official Scorer, the Elias Sports Bureau, or after
       a player/club review —
       <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">mlb.com/official-information/scoring-changes</a>).
-      A change can only be tracked when its initial call was observed before the change landed;
+      Timing note: the StatsAPI serves responses with <code>Cache-Control: max-age=10</code>, so no
+      page can show a change faster than MLB publishes it; the 250 ms alert scan and 125 ms status
+      sweep only shorten the gap between publication and display, and the ⏱ Latency button measures
+      that round trip for real (it bypasses the browser cache). A change can only be tracked when
+      its initial call was observed before the change landed;
       finals are re-scanned for 30 minutes after they end (at most every 30 seconds) to catch
       rulings published after the game. Payload edits without a reclassification (description /
       RBI / score only) and plays that vanish from the payload are flagged as irregularities for

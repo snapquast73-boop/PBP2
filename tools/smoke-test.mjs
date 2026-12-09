@@ -147,18 +147,20 @@ function play(atBatIndex, extra = {}) {
 const PBP_823109 = {
   allPlays: [
     play(25),
-    /* ABS pitch challenge: pitch-level reviewDetails, overturned. */
+    /* ABS pitch challenge: pitch-level reviewDetails, overturned.
+     * startTime/endTime shape verified against the official response for
+     * game 823088 (2026-09-10) — see _provenance.f1Timestamps. */
     play(26, {
-      about: { atBatIndex: 26, inning: 6, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true, isScoringPlay: false },
+      about: { atBatIndex: 26, inning: 6, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true, isScoringPlay: false, startTime: '2026-09-15T23:41:02.107Z', endTime: '2026-09-15T23:43:11.129Z' },
       playEvents: [
-        { index: 0, isPitch: true, count: { balls: 1, strikes: 0, outs: 1 }, details: { call: { description: 'Ball' }, description: 'Ball', type: { description: 'Four-Seam Fastball' } } },
-        { index: 1, isPitch: true, count: { balls: 1, strikes: 1, outs: 1 }, details: { call: { description: 'Called Strike' }, description: 'Called Strike', type: { description: 'Slider' } } },
-        { index: 2, isPitch: true, count: { balls: 1, strikes: 2, outs: 1 }, details: { call: { description: 'Called Strike' }, description: 'Called Strike' }, reviewDetails: { isOverturned: true, inProgress: false, reviewType: 'MJ', challengeTeamId: 136 } },
+        { index: 0, isPitch: true, startTime: '2026-09-15T23:41:12.000Z', endTime: '2026-09-15T23:41:15.000Z', count: { balls: 1, strikes: 0, outs: 1 }, details: { call: { description: 'Ball' }, description: 'Ball', type: { description: 'Four-Seam Fastball' } } },
+        { index: 1, isPitch: true, startTime: '2026-09-15T23:41:31.000Z', endTime: '2026-09-15T23:41:34.000Z', count: { balls: 1, strikes: 1, outs: 1 }, details: { call: { description: 'Called Strike' }, description: 'Called Strike', type: { description: 'Slider' } } },
+        { index: 2, isPitch: true, startTime: '2026-09-15T23:41:52.000Z', endTime: '2026-09-15T23:41:55.000Z', count: { balls: 1, strikes: 2, outs: 1 }, details: { call: { description: 'Called Strike' }, description: 'Called Strike' }, reviewDetails: { isOverturned: true, inProgress: false, reviewType: 'MJ', challengeTeamId: 136 } },
       ],
     }),
     /* Boundary review that stands, no runs credited. */
     play(48, {
-      about: { atBatIndex: 48, inning: 6, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true, isScoringPlay: false },
+      about: { atBatIndex: 48, inning: 6, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true, isScoringPlay: false, startTime: '2026-09-15T23:58:20.000Z', endTime: '2026-09-15T23:59:05.000Z' },
       result: { eventType: 'home_run', description: 'Trap play in outfield, call stands.', rbi: 1, awayScore: 3, homeScore: 3, isOut: false },
       reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MD', challengeTeamId: 142 },
       runners: [
@@ -167,7 +169,7 @@ const PBP_823109 = {
     }),
     /* Manager challenge, overturned, with a run credited to the reviewed event. */
     play(53, {
-      about: { atBatIndex: 53, inning: 7, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true, isScoringPlay: true },
+      about: { atBatIndex: 53, inning: 7, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true, isScoringPlay: true, startTime: '2026-09-16T00:14:40.000Z', endTime: '2026-09-16T00:16:02.000Z' },
       result: { eventType: 'field_out', description: 'Runner ruled safe at home after review — overturned.', rbi: 1, awayScore: 3, homeScore: 4, isOut: false },
       reviewDetails: { isOverturned: true, inProgress: false, reviewType: 'MA', challengeTeamId: 136 },
       count: { balls: 0, strikes: 1, outs: 2 },
@@ -182,12 +184,13 @@ const PBP_823109 = {
     }),
     /* Umpire review (crew chief), stands, under review at the time of the scan. */
     play(70, {
-      about: { atBatIndex: 70, inning: 8, halfInning: 'top', isTopInning: true, isComplete: false, hasReview: true, isScoringPlay: false },
+      about: { atBatIndex: 70, inning: 8, halfInning: 'top', isTopInning: true, isComplete: false, hasReview: true, isScoringPlay: false, startTime: '2026-09-16T00:41:15.000Z' },
       reviewDetails: { isOverturned: false, inProgress: true, reviewType: 'NA' },
       result: { eventType: 'field_out', description: 'Tag play under review.', awayScore: 3, homeScore: 4 },
     }),
     /* Official-scorer pending ruling (eventTypes registry code). */
     play(71, {
+      about: { atBatIndex: 71, inning: 8, halfInning: 'top', isTopInning: true, isComplete: false, hasReview: false, isScoringPlay: false, startTime: '2026-09-16T00:48:30.000Z' },
       result: { eventType: 'os_ruling_pending_primary', description: 'Official Scorer Ruling Pending', awayScore: 3, homeScore: 4 },
     }),
   ],
@@ -918,10 +921,83 @@ console.log('\n[10] live-API shape & replay-audit regressions (1f908513 / RR-01.
 
     assert(rows[0].absPitchNumber === 3, 'RR-02: expected official pitchNumber 3, got ' + rows[0].absPitchNumber);
     assert(rows[0].eventTime === '2026-09-15T23:01:02.000Z', 'review timestamp must come from the official playEvent startTime');
-    assert(rows[1].eventTime === '2026-09-15T23:06:00.000Z' && rows[1].eventTimeLabel === 'Play end',
-      'play-level review must use and label the official play end, not claim a separate review time');
+    /* MERGED 2026-12-09: a review attached to the whole play (no per-pitch
+     * reviewDetails) is ordered by when that play STARTED, because the play's
+     * endTime can be after a later event in the same half-inning — using it
+     * made a mid-inning challenge sort below events that happened after it.
+     * The end time is still used when the payload has no startTime. */
+    assert(rows[1].eventTime === '2026-09-15T23:05:00.000Z' && rows[1].eventTimeLabel === 'Play start',
+      'play-level review must use and label the official play start');
+    const noStart = play(87, {
+      about: { atBatIndex: 87, inning: 9, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true,
+        endTime: '2026-09-15T23:09:30.000Z' },
+      reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MA', challengeTeamId: 136 },
+    });
+    const fallback = w.Reviews.extractReviews([noStart], { gamePk: 823243, teams: { away: { id: 136 }, home: { id: 142 } } });
+    assert(fallback[0].eventTime === '2026-09-15T23:09:30.000Z' && fallback[0].eventTimeLabel === 'Play end',
+      'when startTime is absent the official play end must still be used and labelled');
     assert(rows[1].absPitchNumber === 3 && rows[1].absCountBefore.strikes === 2,
       'PA-ending MJ should resolve final pitch count 0-2 -> 0-3, got ' + JSON.stringify(rows[1]));
+  });
+
+  await check('F1 order: a review is timed by the reviewed event, and is never listed twice', () => {
+    const teams = { away: { id: 136 }, home: { id: 140 } };
+    /* A long plate appearance in the 7th starts at 21:50 and ends at 22:12.
+     * A pitch-level challenge in a later at-bat happens at 22:05 — BEFORE that
+     * play ended. The 22:05 challenge must sort as the newer event. */
+    const series = [
+      play(60, {
+        about: { atBatIndex: 60, inning: 7, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true,
+          startTime: '2026-09-10T21:50:00.000Z', endTime: '2026-09-10T22:12:00.000Z' },
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MA', challengeTeamId: 136 },
+      }),
+      play(61, {
+        about: { atBatIndex: 61, inning: 8, halfInning: 'bottom', isTopInning: false, isComplete: true,
+          startTime: '2026-09-10T22:04:00.000Z', endTime: '2026-09-10T22:06:00.000Z' },
+        playEvents: [{ index: 0, isPitch: true, startTime: '2026-09-10T22:05:00.000Z',
+          reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 } }],
+      }),
+    ];
+    const out = w.Reviews.extractReviews(series, { gamePk: 823088, teams }).slice()
+      .sort((a, b) => Date.parse(b.eventTime) - Date.parse(a.eventTime));
+    assert(out[0].eventTime === '2026-09-10T22:05:00.000Z', 'newest event first: ' + out.map((r) => r.eventTime).join(', '));
+    assert(out[0].atBatIndex === 61, 'the 22:05 pitch challenge must outrank the 21:50 play that ended at 22:12');
+
+    /* Same review published on the pitch AND on the play block = one entry. */
+    const dup = w.Reviews.extractReviews([play(62, {
+      about: { atBatIndex: 62, inning: 8, halfInning: 'top', isTopInning: true, isComplete: true,
+        startTime: '2026-09-10T22:20:00.000Z', endTime: '2026-09-10T22:22:00.000Z' },
+      reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 },
+      playEvents: [{ index: 0, isPitch: true, startTime: '2026-09-10T22:21:00.000Z',
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 } }],
+    })], { gamePk: 823088, teams });
+    assert(dup.length === 1, 'a review published at both levels must appear once, got ' + dup.length);
+    assert(dup[0].eventTime === '2026-09-10T22:21:00.000Z', 'the kept entry must carry the reviewed pitch time');
+
+    /* Two genuinely different reviews in one at-bat are both kept. */
+    const two = w.Reviews.extractReviews([play(63, {
+      about: { atBatIndex: 63, inning: 8, halfInning: 'top', isTopInning: true, isComplete: true,
+        startTime: '2026-09-10T22:30:00.000Z', endTime: '2026-09-10T22:33:00.000Z' },
+      reviewDetails: { isOverturned: true, inProgress: false, reviewType: 'MC', challengeTeamId: 136 },
+      playEvents: [{ index: 0, isPitch: true, startTime: '2026-09-10T22:31:00.000Z',
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 } }],
+    })], { gamePk: 823088, teams });
+    assert(two.length === 2, 'different review codes are separate reviews, got ' + two.length);
+
+    /* A PA-ending ABS challenge is timed by the reviewed PITCH, not the PA start. */
+    const paAbs = w.Reviews.extractReviews([play(64, {
+      about: { atBatIndex: 64, inning: 9, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true,
+        startTime: '2026-09-10T22:40:00.000Z', endTime: '2026-09-10T22:47:00.000Z' },
+      reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 142 },
+      playEvents: [
+        { index: 0, isPitch: true, pitchNumber: 1, count: { balls: 0, strikes: 1, outs: 2 }, details: {} },
+        { index: 1, isPitch: true, pitchNumber: 2, startTime: '2026-09-10T22:46:30.000Z',
+          count: { balls: 0, strikes: 3, outs: 2 }, details: {} },
+      ],
+    })], { gamePk: 823088, teams });
+    assert(paAbs[0].eventTime === '2026-09-10T22:46:30.000Z',
+      'PA-ending ABS must be timed by the reviewed pitch, got ' + paAbs[0].eventTime + ' (' + paAbs[0].eventTimeSource + ')');
+    assert(paAbs[0].eventTimeSource === 'pitch', 'the time source must say the reviewed pitch');
   });
 
   dom.window.close();
@@ -1173,8 +1249,21 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
     w.ReplayFeed.setFilter('all');
   });
 
+  /* Reset the rate limiter AND the once-per-event ledger: these three checks
+   * simulate "a brand-new event appeared", which in the app means an id the
+   * page has never chimed for.  (The production rule is one chime per event id;
+   * the ledger is what stops a re-published event from chiming again.) */
   async function rescanAnd(fn) {
     st.lastChimeAt = 0;
+    /* Every row still held is "already announced"; the row the test deleted
+     * before calling this is the new event, so only that one may chime. */
+    st.chimed = Object.create(null);
+    st.entries.forEach((e) => {
+      if (!e || !e.id) return;
+      st.chimed['review:' + e.id] = true;
+      st.chimed['pending:' + e.id] = true;
+      st.chimed['scoring:' + String(e.id).replace(/:scoring-change$/, '')] = true;
+    });
     st.soundOn = true;
     w.ReplayFeed.scan();
     await new Promise((r) => setTimeout(r, 500));
@@ -1215,6 +1304,18 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
     const again = st.entries.find((e) => e.review && e.review.code === 'MA');
     assert(again && again.warned === true, 'risk chime must mark the row as warned');
     await rescanAnd((at) => assert(at === 0, 'runs-at-risk review must not re-chime (fires once)'));
+  });
+
+  await check('F1: one chime per event — a repeated poll cannot re-chime an event', async () => {
+    const key = 'review:test:one-per-event';
+    st.lastChimeAt = 0;
+    st.soundOn = true;
+    const first = w.ReplayFeed.chimeAlert(key);
+    st.lastChimeAt = 0;
+    const second = w.ReplayFeed.chimeAlert(key);
+    st.soundOn = false;
+    assert(first === true, 'the first observation of an event must chime');
+    assert(second === false, 'the same event must never chime twice');
   });
 
   await check('G-3: official scoring changes chime and render in All', async () => {
@@ -1749,6 +1850,132 @@ console.log('\n[15] session arena-90f895b4: official wording/time, scoring log, 
 
   scoringDom.window.close();
   dom3.window.close();
+}
+
+console.log('\n[16] F1 — ordering, tracker hygiene, latency probe, chime ledger');
+{
+  const dom = await boot('reviews.html', { beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 700));
+  const w = dom.window;
+  const st = w.ReplayFeed.state;
+  const doc = w.document;
+
+  await check('F1 order: newest official event first, and repeated polls never shuffle', async () => {
+    /* The default All tab excludes routine ABS rows by design; the fixture
+     * slate shows the non-ABS events, newest first. */
+    const ids = () => w.ReplayFeed.visibleEntries().map((e) => e.id);
+    const before = ids();
+    assert(before.length >= 2, 'expected fixture events, got ' + before.length);
+    /* Newest official instant first. Rows with equal or unpublished instants
+     * fall through to official inning/half/at-bat chronology, which is what
+     * eventOrder encodes; only compare the clock where both rows publish one. */
+    const clockOf = (id) => {
+      const e = st.entries.find((x) => x.id === id);
+      const t = e && (e.eventTime || (e.review && e.review.eventTime));
+      const ms = t ? Date.parse(t) : NaN;
+      return isFinite(ms) ? ms : null;
+    };
+    for (let i = 1; i < before.length; i += 1) {
+      const a = clockOf(before[i - 1]); const b = clockOf(before[i]);
+      if (a !== null && b !== null) {
+        assert(a >= b, 'rows are not newest-event-first at position ' + i + ': ' + before[i - 1] + ' (' + a + ') then ' + before[i] + ' (' + b + ')');
+      }
+    }
+    /* Two more polls at the app's own cadence must not move a row. Every row
+     * that carries an official clock must be anchored by it. */
+    await new Promise((r) => setTimeout(r, 700));
+    const after = ids();
+    assert(JSON.stringify(after) === JSON.stringify(before),
+      'order changed between polls:\n before ' + JSON.stringify(before) + '\n after  ' + JSON.stringify(after));
+    st.entries.forEach((e) => {
+      if (e.eventTime || (e.review && e.review.eventTime)) {
+        assert(st.sortTime[e.id] && typeof st.sortTime[e.id].at === 'number',
+          'entry with an official time must be anchored for a stable order: ' + e.id);
+      }
+    });
+  });
+
+  await check('F1 clock: the row clock is the official payload time, retrieval time only as a label', () => {
+    const clocks = [...doc.querySelectorAll('#feed-list .feed-row time.event-time')];
+    assert(clocks.length > 0, 'no row carries a time.event-time element');
+    clocks.forEach((c) => {
+      const dt = c.getAttribute('datetime') || '';
+      assert(/^\d{4}-\d{2}-\d{2}T/.test(dt), 'row clock must expose an ISO instant: ' + dt);
+      assert(/observed/i.test(c.textContent), 'retrieval time must be labelled, never the headline');
+    });
+    /* Pending rulings carry the play's official start time too. */
+    /* Pending official-scorer rulings must carry their play's official instant
+     * at the entry level (they are not review objects). */
+    const pendings = st.entries.filter((e) => e.kind === 'pending');
+    assert(pendings.length > 0, 'expected a pending ruling in the fixture slate');
+    pendings.forEach((p) => {
+      assert(/^\d{4}-\d{2}-\d{2}T/.test(String(p.eventTime || '')),
+        'pending ruling lost its payload event time: ' + JSON.stringify(p.eventTime));
+    });
+  });
+
+  await check('F1 tracker hygiene: audit notes never print inside an alert row', () => {
+    const target = st.entries.find((e) => e.kind === 'review' && e.id);
+    assert(target, 'expected a review entry');
+    st.irregularities = {};
+    st.irregularities[target.gamePk] = ['Counter regression seeded for ' + target.id];
+    w.ReplayFeed.setFilter('all');
+    const tracker = text(doc.getElementById('feed-list'));
+    assert(!/Counter regression seeded/.test(tracker), 'audit note must not print inside the tracker');
+    /* The routine before-score note was removed product-wide: no inference, no noise. */
+    assert(!/Before-review score was not observed/.test(tracker),
+      'the routine before-score note must not print inside the tracker');
+    assert(!/reviewType\s+\w+|inProgress\s+(true|false)|challengeTeamId\s+\d+/.test(tracker),
+      'raw payload fields must never reach the tracker');
+    const notes = text(doc.getElementById('flagged-strip'));
+    assert(/Counter regression seeded/.test(notes), 'the audit note must stay visible in the notes strip');
+  });
+
+  await check('F1 latency: the probe measures a real, cache-bypassing round trip and says what it cannot measure', async () => {
+    const out = await w.ReplayFeed.runLatencyProbe();
+    assert(out && typeof out.roundTripMs === 'number' && out.roundTripMs >= 0,
+      'probe returned no round-trip measurement: ' + JSON.stringify(out));
+    assert(isFinite(out.roundTripMs) && out.roundTripMs >= 0, 'round trip must be a real number');
+    assert(out.scanMs === w.ReplayFeed.SCAN_MS, 'probe must report the alert cadence it is using');
+    assert(out.sweepMs === 125, 'probe must report the status sweep it is using');
+    const line = text(doc.getElementById('status-line'));
+    assert(/StatsAPI probe \(cache bypassed\): round trip \d+ ms/.test(line),
+      'probe result not shown in the status line: ' + line);
+    if (!out.liveGame) {
+      assert(out.lagMs === null, 'a non-live game must not report a payload lag: ' + JSON.stringify(out));
+      assert(/not measurable without a live game/.test(line), 'an unmeasurable lag must be said, not guessed');
+    }
+    assert(!!doc.getElementById('latency-btn'), 'the Latency control must exist');
+  });
+
+  await check('F1 chime: one cue per event, restored rows stay silent, the toggle gates it', () => {
+    const id = 'review:' + (st.entries.find((e) => e.kind === 'review') || {}).id;
+    st.soundOn = true;
+    /* A restored row was pre-marked in adoptLog — no chime on refresh. */
+    const restored = Object.keys(st.chimed)[0];
+    assert(restored, 'restored log rows must be pre-marked as announced');
+    assert(st.chimed[restored] === true, 'restored row must not chime again');
+    const first = w.ReplayFeed.chimeAlert(id);
+    const second = w.ReplayFeed.chimeAlert(id);
+    assert(first === true, 'a new event must chime once');
+    assert(second === false, 'a repeated poll must not re-chime the same event');
+    st.soundOn = false;
+    const muted = w.ReplayFeed.chimeAlert('review:synthetic-muted');
+    assert(muted === false, 'a muted page must not claim it played a cue');
+    assert(st.chimed['review:synthetic-muted'] === true, 'the event is still marked as announced when muted');
+  });
+
+  await check('F1 hidden tab: the 125 ms sweep becomes a 1 s sweep, never a hot loop', () => {
+    assert(w.ReplayFeed.STATUS_SWEEP_MS === 125, 'visible sweep must stay at 125 ms');
+    /* Simulate a hidden document: the next sweep must reschedule slowly. */
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => true });
+    const before = st.timers.sweep;
+    w.ReplayFeed.sweep();
+    assert(st.timers.sweep !== before, 'a hidden tab must reschedule its sweep');
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => false });
+  });
+
+  dom.window.close();
 }
 
 function __setDate(dom) {

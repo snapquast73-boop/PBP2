@@ -247,9 +247,12 @@
   }
 
   /* MLB's play-by-play exposes event timestamps on playEvents and plate-
-   * appearance timestamps on about. Prefer the reviewed event's official
-   * startTime; play-level records use the official endTime. Never substitute
-   * the browser's retrieval/last-seen time when an API timestamp is absent. */
+   * appearance timestamps on about. A pitch-level review is timed by that
+   * pitch's own startTime; a play-level review by the play's startTime (when
+   * the reviewed play happened), with endTime only as a fallback — an endTime
+   * can be after a later event in the same half-inning and would sort the row
+   * below plays that came after it. Never substitute the browser's
+   * retrieval/last-seen time when an API timestamp is absent. */
   function officialEventTime(play, playIndex) {
     if (!play) return null;
     var events = play.playEvents || [];
@@ -258,7 +261,7 @@
       return event.startTime || event.endTime || null;
     }
     var about = play.about || {};
-    return about.endTime || about.startTime || null;
+    return about.startTime || about.endTime || null;
   }
 
   function officialEventTimeLabel(play, playIndex) {
@@ -269,7 +272,7 @@
       return event.startTime ? 'Event' : (event.endTime ? 'Event end' : '');
     }
     var about = play.about || {};
-    return about.endTime ? 'Play end' : (about.startTime ? 'Play start' : '');
+    return about.startTime ? 'Play start' : (about.endTime ? 'Play end' : '');
   }
 
   function challengerLabel(side, teams, gamePk) {
@@ -362,8 +365,19 @@
         }
 
         /* Official event instant + the official state the payload publishes
-         * for the event itself (never the reader's clock, never a guess). */
-        var reviewedEvent = (playIndex !== null && events[playIndex]) ? events[playIndex] : null;
+         * for the event itself (never the reader's clock, never a guess).
+         *
+         * A PA-ending ABS challenge carries reviewDetails on the play block,
+         * but the reviewed event is a PITCH: that pitch's own instant wins and
+         * the play block is only the fallback, otherwise the review could sort
+         * minutes earlier than the pitch it is actually about. */
+        var timeIndex = playIndex;
+        if ((timeIndex === null || timeIndex === undefined) && info.isABS &&
+            absIndex !== null && absIndex !== undefined) {
+          timeIndex = absIndex;
+        }
+        var reviewedEvent = (timeIndex !== null && timeIndex !== undefined && events[timeIndex])
+          ? events[timeIndex] : null;
         var Official = global.Official;
         var officialTime = (Official && Official.eventTime)
           ? Official.eventTime(play, reviewedEvent)
@@ -381,7 +395,8 @@
           reviewedEventDescription: (reviewedEvent && reviewedEvent.details
             && reviewedEvent.details.description) || '',
         };
-        var finalCount = countAfter(events, absIndex === null ? events.length - 1 : absIndex);
+        var finalCount = countAfter(events, timeIndex === null || timeIndex === undefined
+          ? events.length - 1 : timeIndex);
         if (finalCount) eventState.countAfter = finalCount;
 
         out.push({
@@ -392,9 +407,13 @@
           /* Official MLB instant of the reviewed event. `eventTime` is the
            * raw payload string used for the row label; `eventTimeIso` is the
            * normalised ISO instant used by the scoring log and state capture. */
-          eventTime: officialEventTime(play, playIndex),
-          eventTimeLabel: officialEventTimeLabel(play, playIndex),
+          eventTime: officialEventTime(play, timeIndex) || officialEventTime(play, playIndex),
+          eventTimeLabel: officialEventTimeLabel(play, timeIndex) || officialEventTimeLabel(play, playIndex),
           eventTimeIso: officialTime ? officialTime.iso : null,
+          /* Which official instant the row clock shows: a reviewed pitch's own
+           * time, or the reviewed play's. Recorded so the UI can say so. */
+          eventTimeSource: (timeIndex !== null && timeIndex !== undefined && events[timeIndex])
+            ? 'pitch' : ((about.startTime || about.endTime) ? 'play' : null),
           eventState: eventState,
           code: code,
           family: info.family,
@@ -452,7 +471,23 @@
 
       /* Play-level reviews (manager challenges, crew-chief/umpire reviews). */
       var pitchLevelReview = events.some(function (ev) { return !!(ev && ev.reviewDetails); });
-      if (play.reviewDetails) push(play.reviewDetails, null, playDesc);
+      /* One review can be published twice — on the pitch that was reviewed and
+       * again on the play block. Emitting both would show the same review twice
+       * and sound two alerts for one event, so a play-level entry is skipped
+       * when a pitch-level entry in the same at-bat already reports the same
+       * review code for the same challenging team. Different codes, or a
+       * different challenger, are kept: those are genuinely separate reviews. */
+      function alreadyReportedFromPitch(details) {
+        var dupCode = String((details && details.reviewType) || '');
+        if (!dupCode) return false;
+        return out.some(function (r) {
+          return r.gamePk === gamePk && r.atBatIndex === atBatIndex && r.playIndex !== null &&
+            String(r.code) === dupCode && (r.challengingTeamId || null) === (details.challengeTeamId || null);
+        });
+      }
+      if (play.reviewDetails && !alreadyReportedFromPitch(play.reviewDetails)) {
+        push(play.reviewDetails, null, playDesc);
+      }
       else if (about.hasReview === true && !pitchLevelReview) {
         /* The play is flagged as reviewed but carries no reviewDetails block.
          * Report it honestly instead of guessing a type. */

@@ -31,6 +31,10 @@
     requests: 0,
     cacheHits: 0,
     notModified: 0,
+    /* True when the browser answered the last request from its HTTP cache.
+     * `performance.getEntriesByType('resource')` is not universally available,
+     * so this stays null when it cannot be determined — never guessed. */
+    lastFromHttpCache: null,
   };
 
   var cache = Object.create(null);
@@ -105,10 +109,16 @@
    *   opts.retries  extra attempts after a failed one (default 1)
    *   opts.signal   external AbortSignal (poll loops use it to cancel)
    *   opts.keepQuiet  bypass the 429 quiet window (used by the quiet probe only)
+   *   opts.noCache    force a network round trip (latency probe only)
    */
   function getJSON(url, opts) {
     opts = opts || {};
     var ttl = opts.ttl || 0;
+    /* opts.noCache bypasses the browser HTTP cache.  It exists for exactly one
+     * caller — the latency probe — because StatsAPI responses are served with
+     * Cache-Control max-age=10: a normal poll can be answered from the browser
+     * cache, which is fast but is not a measurement of the network. */
+    var cacheMode = opts.noCache ? 'reload' : 'no-store';
     var retries = typeof opts.retries === 'number' ? opts.retries : 1;
 
     if (ttl && cache[url] && now() - cache[url].at < cache[url].ttl) {
@@ -141,7 +151,7 @@
       var request = fetch(url, {
         method: 'GET',
         mode: 'cors',
-        cache: 'no-store',
+        cache: cacheMode,
         credentials: 'omit',
         headers: conditional || { Accept: 'application/json' },
         signal: controller.signal,
@@ -216,7 +226,7 @@
     return getJSON(scheduleUrl(date, {
       hydrate: opts.hydrate === undefined ? SCHEDULE_HYDRATE : opts.hydrate,
       fields: opts.fields || '',
-    }), { ttl: opts.ttl || 0, signal: opts.signal, retries: opts.retries });
+    }), { ttl: opts.ttl || 0, signal: opts.signal, retries: opts.retries, noCache: opts.noCache });
   }
 
   /* Date-range game counts — used only to point at the most recent date that
@@ -309,7 +319,7 @@
     opts = opts || {};
     var url = API_ROOT + '/v1/game/' + gamePk + '/playByPlay';
     if (opts.fields) url += '?fields=' + encodeURIComponent(opts.fields);
-    return getJSON(url, { signal: opts.signal, retries: opts.retries });
+    return getJSON(url, { signal: opts.signal, retries: opts.retries, noCache: opts.noCache });
   }
 
   function boxscore(gamePk, opts) {

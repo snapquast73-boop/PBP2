@@ -24,6 +24,8 @@
 
   var SCAN_MS = 250;
   var STATUS_SWEEP_MS = 125;
+  /* A hidden tab still notices a review within a second, without a hot loop. */
+  var SWEEP_HIDDEN_MS = 1000;
   var FETCH_CONCURRENCY = 6;
   var FINAL_GRACE_MS = 30 * 60 * 1000;
   var SOUND_COOLDOWN_MS = 2500;
@@ -79,6 +81,17 @@
     lastGameDate: undefined,
     lookingForRecent: false,
     flaggedOpen: false,
+    /* Ordering bookkeeping. `sortTime` holds the official MLB event instant
+     * (ms) per entry, anchored when the event is first seen and re-anchored
+     * only when its official outcome flips — so a poll can never shuffle rows
+     * that have not actually changed. `quarantined` keeps events whose held
+     * time contradicts the official chronology out of the active list. */
+    sortTime: Object.create(null),
+    quarantined: Object.create(null),
+    /* Entry ids already announced in this page session (restored log rows are
+     * pre-marked in adoptLog), so an event never chimes twice. */
+    chimed: Object.create(null),
+    lastChimeAt: 0,
   };
 
   function $(id) { return document.getElementById(id); }
@@ -141,6 +154,7 @@
     if (index === -1) {
       entry.firstSeen = entry.firstSeen || now;
       entry.lastSeen = now;
+      noteEventClock(entry);
       state.entries.push(entry);
       return true;
     }
@@ -162,6 +176,9 @@
       merged.eventTime = prev.eventTime || null;
       merged.eventTimeLabel = prev.eventTimeLabel || '';
     }
+    /* Re-anchor only when the official outcome changed; an unchanged re-poll
+     * must leave the row exactly where it was. */
+    noteEventClock(merged);
     state.entries[index] = merged;
     return false;
   }
@@ -222,6 +239,11 @@
      * warning state stays visible but the chime does not fire on restore. */
     state.entries.forEach(function (e) {
       if (e && e.review && e.review.runsAtRiskCount > 0) e.warned = true;
+      /* Restored rows take their official event time as the sort anchor, so a
+       * refresh neither re-orders the feed nor changes which row leads. They
+       * were not observed live, so they are pre-marked as announced. */
+      noteEventClock(e);
+      if (e && e.id) state.chimed[e.id] = true;
     });
   }
 
@@ -512,7 +534,7 @@
        * pending rulings and official scoring changes (not ABS), and the same
        * chime whenever an active review could remove a run already on the
        * scoreboard". */
-      if (isNew && !review.isABS) chime('review');
+      if (isNew && !review.isABS) chimeAlert('review:' + review.id) || chime('review');
       if (review.runsAtRiskCount > 0 && !entry.warned) {
         /* "whenever an active review could remove a run" — chime the moment
          * the condition first becomes visible (including mid-review), then
@@ -714,9 +736,17 @@
     state.timers.scan = setTimeout(scan, delay);
   }
 
-  /* 125 ms official status sweep: catches a review the moment MLB flips it. */
+  /* 125 ms official status sweep: catches a review the moment MLB flips it.
+   *
+   * Honest note on what that buys: StatsAPI serves these responses with
+   * `Cache-Control: max-age=10`, so the payload itself can be ~10 s old however
+   * often we ask. Polling faster does not reach further back in time; it only
+   * shortens the wait between the API *publishing* a change and this page
+   * showing it. The ⏱ Latency probe measures the rest of the path. A hidden tab
+   * drops to a 1 s sweep, so a backgrounded window still catches a review
+   * quickly without holding a 125 ms loop open. */
   function sweep() {
-    if (document.hidden) return;
+    if (document.hidden) { scheduleSweep(SWEEP_HIDDEN_MS); return; }
     var sweepSeq = state.dateSeq;
     var sweepDate = state.date;
     if (!state.games.some(function (g) { return g.status && g.status.abstractGameState === 'Live'; })) return;
@@ -765,7 +795,123 @@
         }
       });
       if (countersChanged) renderIfChanged();
-    }).catch(function () { /* the scan owns error reporting */ });
+    }).catch(function () { /* the scan owns error reporting */ })
+      .then(function () { scheduleSweep(STATUS_SWEEP_MS); });
+  }
+
+  function scheduleSweep(delay) {
+    clearTimeout(state.timers.sweep);
+    state.timers.sweep = setTimeout(sweep, delay);
+  }
+
+  /* ------------------------------------------------------------- latency probe
+   * Measures, rather than assumes, how fresh the data on screen is:
+   *
+   *   1. round trip — wall-clock time for one real StatsAPI request (the lean
+   *      play-by-play projection for a live game, the same request the alert
+   *      track makes). The request bypasses the browser HTTP cache, because a
+   *      cached answer would measure the disk, not the network.
+   *   2. payload lag — for the most recent completed plays, how long after the
+   *      play's official end time this response first reflected it. This is
+   *      only meaningful while the game is actually being played: on an
+   *      archived game the same arithmetic reports hours, so it is left
+   *      unmeasured and said so.
+   *
+   * The API itself serves `Cache-Control: max-age=10` (live feed) / `20`
+   * (schedule), so no polling cadence can be fresher than that; the probe
+   * reports the path this page controls, never a number it cannot stand behind.
+   * ------------------------------------------------------------------------- */
+  var probe = { running: false, last: null, timer: null };
+
+  function probeGamePk() {
+    var live = state.games.filter(function (g) { return g.status && g.status.abstractGameState === 'Live'; });
+    var pick = (live.length ? live : state.games)[0];
+    return pick ? pick.gamePk : null;
+  }
+
+  function timed(fn) {
+    var t0 = (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+    return fn().then(function (value) {
+      var t1 = (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+      return { ms: t1 - t0, value: value };
+    });
+  }
+
+  function probeUsableLags(plays, arrivedAt) {
+    var lags = [];
+    plays.slice(-3).forEach(function (p) {
+      var about = (p && p.about) || {};
+      if (about.isComplete !== true || !about.endTime) return;
+      var t = Date.parse(about.endTime);
+      if (!isFinite(t)) return;
+      /* This response is when the API first reflected the play to us, so the
+       * honest lag is arrival minus the play's official end time — never the
+       * time of some earlier, unrelated scan. */
+      lags.push(Math.max(0, arrivedAt - t));
+    });
+    return lags.filter(function (ms) { return ms <= 10 * 60 * 1000; });
+  }
+
+  function runLatencyProbe() {
+    if (probe.running) return Promise.resolve(probe.last);
+    var pk = probeGamePk();
+    var btn = $('latency-btn');
+    if (!pk) { statusLine('Latency probe: no game on this date to measure.', false); return Promise.resolve(null); }
+    probe.running = true;
+    if (btn) btn.disabled = true;
+    statusLine('Measuring StatsAPI latency…', false);
+
+    return timed(function () {
+      return MLB.playByPlay(pk, { fields: 'allPlays,about,startTime,endTime,isComplete', retries: 0, noCache: true });
+    }).then(function (rtt) {
+      var plays = Reviews.playsOf(rtt.value);
+      var arrivedAt = Date.now();
+      var live = state.games.some(function (g) {
+        return g.gamePk === pk && g.status && g.status.abstractGameState === 'Live';
+      });
+      var usable = probeUsableLags(plays, arrivedAt);
+      var result = {
+        at: new Date().toISOString(),
+        gamePk: pk,
+        liveGame: live,
+        roundTripMs: Math.round(rtt.ms),
+        lagSamples: usable,
+        lagMs: live && usable.length
+          ? Math.round(usable.reduce(function (a, ms) { return a + ms; }, 0) / usable.length)
+          : null,
+        scanMs: SCAN_MS,
+        sweepMs: STATUS_SWEEP_MS,
+      };
+      probe.last = result;
+      state.latency = result;
+      var text = 'StatsAPI probe (cache bypassed): round trip ' + result.roundTripMs + ' ms · payload lag ' +
+        (result.lagMs === null
+          ? 'not measurable without a live game'
+          : result.lagMs + ' ms (avg of ' + result.lagSamples.length + ' completed play(s))') +
+        ' · alert scan ' + result.scanMs + ' ms · status sweep ' + result.sweepMs + ' ms';
+      statusLine(text, false);
+      var out = $('latency-out');
+      if (out) { out.textContent = text; out.classList.remove('is-hidden'); }
+      return result;
+    }).catch(function (err) {
+      statusLine('Latency probe failed: ' + (err && err.message ? err.message : 'network error'), true);
+      return null;
+    }).then(function (result) {
+      probe.running = false;
+      if (btn) btn.disabled = false;
+      return result;
+    });
+  }
+
+  /* Re-measure on a slow cadence only while the page is open and something is
+   * live; purely informational, it never affects alerting. */
+  function startProbeLoop() {
+    clearInterval(probe.timer);
+    probe.timer = setInterval(function () {
+      if (document.hidden) return;
+      if (!state.games.some(function (g) { return g.status && g.status.abstractGameState === 'Live'; })) return;
+      runLatencyProbe();
+    }, 60000);
   }
 
   /* ------------------------------------------------------------- sound/notify */
@@ -886,6 +1032,23 @@
     return true;
   }
 
+  /* One chime per EVENT, not per poll. Main's chime(reason) fires per newly
+   * observed row; this wrapper adds the guarantee the owner asked for — an id
+   * already announced is never announced again, whatever the reason. A new
+   * event reuses main's raindrop renderer but bypasses its 800 ms cooldown so
+   * two genuinely different events in the same second are both heard.
+   *
+   * Returns true only when this call actually played the cue. */
+  function chimeAlert(key) {
+    if (!key) return false;
+    if (state.chimed[key]) return false;
+    state.chimed[key] = true;
+    if (!state.soundOn) return false;
+    playRaindrop();
+    state.lastChimeAt = Date.now();
+    return true;
+  }
+
   function notifyRunAtRisk(review, teams) {
     if (!state.notifyOn) return;
     if (typeof global.Notification !== 'function') return;
@@ -944,17 +1107,50 @@
     return isFinite(parsed) ? parsed : null;
   }
 
+  /* Official outcome of an event, so a genuine change (call stands ->
+   * overturned) re-anchors the clock while an unchanged re-poll does not. */
+  function eventStateKey(entry) {
+    var r = (entry && entry.review) || {};
+    return [r.outcome, r.inProgress === true ? 1 : 0, r.code, r.atBatIndex, r.playIndex].join('|');
+  }
+
+  /* Anchor an entry's official event time. Called for every entry that enters
+   * the list; a later poll may repeat it freely — only a changed official
+   * outcome (or a first sight) moves the anchor. */
+  function noteEventClock(entry) {
+    if (!entry || !entry.id) return;
+    var prev = state.sortTime[entry.id];
+    var next = eventTimeMs(entry);
+    var key = eventStateKey(entry);
+    if (!prev || prev.key !== key) {
+      state.sortTime[entry.id] = {
+        at: next !== null ? next : (prev ? prev.at : null),
+        key: key,
+      };
+    } else if (next !== null && prev.at === null) {
+      /* The payload gained a timestamp it had not published before. */
+      prev.at = next;
+    }
+  }
+
+  /* Sort descriptor per row: the held official event time when known, else
+   * "unknown" (chronology fallback). */
+  function rowOrder(entry) {
+    var clock = entry && state.sortTime[entry.id];
+    var t = clock && clock.at !== undefined ? clock.at : eventTimeMs(entry);
+    return { t: t === null || t === undefined ? null : t, c: eventOrder(entry) };
+  }
+
   function newestEventFirst(a, b) {
-    var timeA = eventTimeMs(a);
-    var timeB = eventTimeMs(b);
+    var oa = rowOrder(a);
+    var ob = rowOrder(b);
     /* Official timestamps drive order when present; do not substitute retrieval
      * time. Unknown timestamps follow timestamped rows, then use official inning,
      * half-inning, at-bat and event chronology for a stable fallback. */
-    if (timeA !== null && timeB === null) return -1;
-    if (timeA === null && timeB !== null) return 1;
-    if (timeA !== null && timeB !== null && timeA !== timeB) return timeB - timeA;
-    var orderDelta = eventOrder(b) - eventOrder(a);
-    if (orderDelta) return orderDelta;
+    if (oa.t === null && ob.t !== null) return 1;
+    if (oa.t !== null && ob.t === null) return -1;
+    if (oa.t !== null && ob.t !== null && oa.t !== ob.t) return ob.t - oa.t;
+    if (oa.c !== ob.c) return ob.c - oa.c;
     return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
   }
 
@@ -1448,8 +1644,16 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) { scan(); }
+      if (!document.hidden) { scan(); scheduleSweep(0); }
     });
+
+    var probeBtn = $('latency-btn');
+    if (probeBtn) {
+      probeBtn.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        runLatencyProbe();
+      });
+    }
 
     Reviews.loadRegistry();
 
@@ -1463,8 +1667,9 @@
       scan();
     });
 
-    state.timers.sweep = setInterval(sweep, STATUS_SWEEP_MS);
+    scheduleSweep(0);
     state.timers.countdown = setInterval(updateChrome, 200);
+    startProbeLoop();
   }
 
   global.ReplayFeed = {
@@ -1486,6 +1691,15 @@
     toggleNotify: toggleNotify,
     scan: scan,
     sweep: sweep,
+    runLatencyProbe: runLatencyProbe,
+    noteEventClock: noteEventClock,
+    chimeAlert: chimeAlert,
+    /* Read-only helpers used by the regression suite to assert the ordering
+     * contract (official time, stable across polls) without touching the DOM. */
+    visibleEntries: visibleEntries,
+    eventOrder: eventOrder,
+    eventStateKey: eventStateKey,
+    newestEventFirst: newestEventFirst,
     state: state,
     SCAN_MS: SCAN_MS,
     STATUS_SWEEP_MS: STATUS_SWEEP_MS,
