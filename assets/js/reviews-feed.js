@@ -43,7 +43,7 @@
     { id: 'boundary', label: 'Boundary Calls' },
     { id: 'under', label: 'Under Review' },
     { id: 'risk', label: '⚠️ Runs at Risk' },
-    { id: 'scoring', label: '✏️ Scoring Changes' },
+    { id: 'scoring', label: '✏️ Scoring Log' },
   ];
 
   var state = {
@@ -147,6 +147,13 @@
         merged.scoreTracker.before = prev.scoreTracker.before;
       }
     }
+    /* Event time comes from MLB's play-by-play. Preserve a known official
+     * timestamp if a later partial payload omits it; never replace it with the
+     * time this browser happened to retrieve the update. */
+    if (!entry.eventTime) {
+      merged.eventTime = prev.eventTime || null;
+      merged.eventTimeLabel = prev.eventTimeLabel || '';
+    }
     state.entries[index] = merged;
     return false;
   }
@@ -182,6 +189,15 @@
       : [];
     state.snapshots = log.snapshots || Object.create(null);
     state.irregularities = log.irregularities || Object.create(null);
+    /* Older builds saved this routine missing-baseline note as an irregularity.
+     * Drop that historical noise from the visible log; no score is inferred. */
+    Object.keys(state.irregularities).forEach(function (gamePk) {
+      var notes = Array.isArray(state.irregularities[gamePk]) ? state.irregularities[gamePk] : [];
+      state.irregularities[gamePk] = notes.filter(function (note) {
+        return !(typeof note === 'string' && /^Before-review score was not observed for .* \(page opened after the ruling\)\.$/.test(note));
+      });
+      if (!state.irregularities[gamePk].length) delete state.irregularities[gamePk];
+    });
     /* Restored rows were not observed live: pre-mark runs-at-risk rows so the
      * warning state stays visible but the chime does not fire on restore. */
     state.entries.forEach(function (e) {
@@ -306,11 +322,8 @@
         scoreTracker.before = review.score || before;
       } else {
         scoreTracker.actual = review.scoreAfter || null;
-        if (!scoreTracker.before) {
-          /* Never infer or fill in the pre-ruling score when the page opened
-           * after resolution (README §"Before / Possible / Actual score tracker"). */
-          noteIrregularity(game.gamePk, 'Before-review score was not observed for ' + review.id + ' (page opened after the ruling).');
-        }
+        /* If the page first observed this after resolution, leave the before
+         * score blank; do not create a routine tracker warning or infer a value. */
       }
       if (scoreTracker.before && review.runsAtRiskCount > 0) {
         scoreTracker.possible = {
@@ -327,6 +340,8 @@
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
         teams: teams,
         review: review,
+        eventTime: review.eventTime || null,
+        eventTimeLabel: review.eventTimeLabel || '',
         scoreTracker: scoreTracker,
         firstSeenLabel: MLB.formatGameTime(game.gameDate),
       };
@@ -363,6 +378,8 @@
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
         teams: teams,
         pending: row,
+        eventTime: row.eventTime || null,
+        eventTimeLabel: row.eventTimeLabel || '',
         review: {
           typeLabel: 'Official Scorer Ruling Pending',
           reason: row.eventType === 'os_ruling_pending_primary' ? 'Primary event ruling pending' : 'Prior event ruling pending',
@@ -394,6 +411,8 @@
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
         teams: teams,
         change: change,
+        eventTime: change.eventTime || null,
+        eventTimeLabel: change.eventTimeLabel || '',
         review: {
           typeLabel: 'Official Scoring Change',
           reason: '',
@@ -620,30 +639,47 @@
     if (filter === 'boundary') return entry.review && entry.review.isBoundary;
     if (filter === 'under') return entry.review && entry.review.inProgress;
     if (filter === 'risk') return entry.review && entry.review.runsAtRiskCount > 0;
-    if (filter === 'scoring') return entry.kind === 'scoring_change';
+    if (filter === 'scoring') return entry.kind === 'scoring_change' || entry.kind === 'pending';
     return true;
   }
 
   function eventOrder(entry) {
     var review = entry && entry.review || {};
-    /* Stable MLB play chronology: inning/half/at-bat/event position.
-     * Observation timestamps are deliberately excluded from event ordering. */
     var inning = Number(review.inning) || 0;
     var half = String(review.halfInning || '').toLowerCase().indexOf('bottom') === 0 ? 1 : 0;
     var atBat = Number(review.atBatIndex);
+    if (!isFinite(atBat)) atBat = Number(entry && entry.pending && entry.pending.atBatIndex);
+    if (!isFinite(atBat)) atBat = Number(entry && entry.change && entry.change.atBatIndex);
     var event = Number(review.eventIndex);
     if (!isFinite(atBat)) atBat = 0;
     if (!isFinite(event)) event = review.playIndex === null ? 999 : (Number(review.playIndex) || 0);
     return inning * 1000000000 + half * 100000000 + atBat * 10000 + event;
   }
 
+  function eventTimeMs(entry) {
+    var value = entry && (entry.eventTime || (entry.review && entry.review.eventTime));
+    if (typeof value !== 'string' || !value) return null;
+    var parsed = Date.parse(value);
+    return isFinite(parsed) ? parsed : null;
+  }
+
+  function newestEventFirst(a, b) {
+    var timeA = eventTimeMs(a);
+    var timeB = eventTimeMs(b);
+    /* Official timestamps drive order when present; do not substitute retrieval
+     * time. Unknown timestamps follow timestamped rows, then use official inning,
+     * half-inning, at-bat and event chronology for a stable fallback. */
+    if (timeA !== null && timeB === null) return -1;
+    if (timeA === null && timeB !== null) return 1;
+    if (timeA !== null && timeB !== null && timeA !== timeB) return timeB - timeA;
+    var orderDelta = eventOrder(b) - eventOrder(a);
+    if (orderDelta) return orderDelta;
+    return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
+  }
+
   function visibleEntries() {
     return state.entries.filter(function (e) { return entryMatches(e, state.filter); })
-      .sort(function (a, b) {
-        var delta = eventOrder(b) - eventOrder(a);
-        if (delta) return delta;
-        return String(b.id || '').localeCompare(String(a.id || ''));
-      });
+      .sort(newestEventFirst);
   }
 
   function statsFor() {
@@ -714,7 +750,8 @@
   function renderActiveStrip() {
     var el = $('active-strip');
     if (!el) return;
-    var active = state.entries.filter(function (e) { return e.review && e.review.inProgress; });
+    var active = state.entries.filter(function (e) { return e.review && e.review.inProgress; })
+      .sort(newestEventFirst);
     if (!active.length) { el.innerHTML = ''; return; }
     el.innerHTML = '<div class="active-strip"><h3>Under review</h3><div class="active-items">' +
       active.map(function (e) {
@@ -734,6 +771,18 @@
   function scoreLine(label, score) {
     if (!score) return '';
     return '<dt>' + UI.esc(label) + '</dt><dd>' + UI.esc(score.away) + '–' + UI.esc(score.home) + '</dd>';
+  }
+
+  function eventTimeHtml(entry) {
+    var milliseconds = eventTimeMs(entry);
+    if (milliseconds === null) return '<time class="event-time unavailable">Event time unavailable</time>';
+    var iso = new Date(milliseconds).toISOString();
+    var local = new Date(milliseconds).toLocaleTimeString([], {
+      hour: 'numeric', minute: '2-digit', second: '2-digit',
+    });
+    var label = entry && entry.eventTimeLabel ? entry.eventTimeLabel : 'Event';
+    return '<time class="event-time" datetime="' + UI.esc(iso) + '" title="Official MLB timestamp: ' +
+      UI.esc(iso) + '">' + UI.esc(label) + ' · ' + UI.esc(local) + '</time>';
   }
 
   function renderRow(entry) {
@@ -756,15 +805,13 @@
     var trackerHtml = '';
     if (entry.kind === 'review' && (tracker.before || tracker.possible || tracker.actual)) {
       trackerHtml = '<dl class="score-track">' +
-        (tracker.before ? scoreLine('Before review', tracker.before) : '<dt>Before review</dt><dd>— (not observed before ruling)</dd>') +
+        (tracker.before ? scoreLine('Before review', tracker.before) : '') +
         (tracker.possible ? scoreLine('Possible after (conditional)', tracker.possible)
           : (r.isBoundary && !(r.runsAtRiskCount > 0)
             /* README: "A boundary review with no currently credited run says
              * 'score impact pending' and does not invent an alternate score." */
             ? '<dt>Possible after (conditional)</dt><dd>score impact pending</dd>'
-            : (r.runsAtRiskCount > 0
-              ? '<dt>Possible after (conditional)</dt><dd>— (not observed before ruling)</dd>'
-              : ''))) +
+            : '')) +
         scoreLine('Actual after (official)', tracker.actual) +
         '</dl>';
     }
@@ -808,8 +855,7 @@
 
     var pendingHtml = '';
     if (entry.kind === 'pending' && entry.pending) {
-      pendingHtml = '<div class="feed-sub">' + UI.esc(entry.pending.description || '') + '</div>' +
-        '<div class="feed-irregular">Source: ' + UI.esc(entry.pending.source || '') + '</div>';
+      pendingHtml = '<div class="feed-sub">' + UI.esc(entry.pending.description || '') + '</div>';
     }
 
     /* Irregularity notes that name this entry's id belong on this row only —
@@ -829,8 +875,7 @@
           '<span>' + UI.esc(r.inningLabel || '') + '</span>' +
           (r.challengerSide && r.challengerSide !== 'unknown' && r.challenger
             ? '<span>Challenged by ' + UI.esc(r.challenger) + (r.challengerRole ? ' (' + UI.esc(r.challengerRole) + ')' : '') + '</span>' : '') +
-          '<span>' + (entry.review && entry.review.eventTime ? 'Event ' + UI.esc(new Date(entry.review.eventTime).toLocaleTimeString()) : 'Event time unavailable') +
-            ' · observed ' + new Date(entry.lastSeen || Date.now()).toLocaleTimeString() + '</span>' +
+          eventTimeHtml(entry) +
           '<a href="https://statsapi.mlb.com/api/v1/game/' + encodeURIComponent(entry.gamePk) + '/playByPlay" target="_blank" rel="noopener" title="Official MLB StatsAPI play-by-play source">MLB API ↗</a>' +
         '</div>' +
         '<div class="feed-title">' + UI.esc((r.batter && r.batter.name) || '') +
@@ -873,7 +918,9 @@
 
   function entriesSignature() {
     return state.filter + '|' + state.games.length + '|' + (state.lastGameDate || '') + '|' + state.entries.map(function (e) {
-      return [e.id, e.lastSeen, e.review && e.review.outcome, e.review && e.review.inProgress,
+      return [e.id, e.eventTime || '', e.review && e.review.outcome, e.review && e.review.inProgress,
+        e.review && e.review.description || '', e.pending && e.pending.description || '',
+        e.change && e.change.to && e.change.to.description || '',
         e.scoreTracker && e.scoreTracker.actual ? e.scoreTracker.actual.away + '-' + e.scoreTracker.actual.home : '',
         e.scoreTracker && e.scoreTracker.before ? e.scoreTracker.before.away + '-' + e.scoreTracker.before.home : ''].join(':');
     }).join('|');
