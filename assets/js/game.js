@@ -654,7 +654,7 @@
             '</span>' +
           '<span>' + UI.esc(r.inningLabel) + '</span>' +
           (r.eventTimeIso ? '<span class="event-time" title="Official MLB instant of the reviewed event">Event ' +
-            UI.esc(new Date(r.eventTimeIso).toISOString().replace('T', ' ').replace('Z', ' UTC')) + '</span>' : '') +
+            UI.esc(new Date(r.eventTimeIso).toISOString().slice(0, 19).replace('T', ' ') + ' UTC') + '</span>' : '') +
           (r.challengerSide !== 'unknown'
             ? '<span>Challenged by ' + UI.esc(r.challenger) + (r.challengerRole ? ' (' + UI.esc(r.challengerRole) + ')' : '') + '</span>'
             : '') +

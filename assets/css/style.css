@@ -1162,3 +1162,26 @@ table.verify td.wrap { white-space: normal; min-width: 260px; }
 /* Replay feed rows: official event clock, visible but restrained. */
 .feed-top .event-time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .feed-top .event-time.is-missing { font-style: italic; }
+
+/* Provenance notes strip: below the feed, collapsible, bounded — it can never
+ * push alert rows around. */
+.flagged-strip { margin-top: 18px; }
+.flagged-strip.is-open { display: block; }
+.flagged-details {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 12.5px;
+}
+.flagged-details summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.flagged-list {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.flagged-list li { margin: 4px 0; }

@@ -30,10 +30,16 @@
 
   var PLAYBYPLAY_FIELDS = 'allPlays,about,atBatIndex,hasReview,isComplete,inning,halfInning,isTopInning,isScoringPlay,' +
     'result,eventType,description,isOut,rbi,awayScore,homeScore,count,balls,strikes,outs,matchup,batter,id,fullName,pitcher,' +
-    'playEvents,details,call,reviewDetails,isOverturned,inProgress,reviewType,challengeTeamId,runners,' +
-    'isScoringEvent,playIndex,movement,index,isPitch,pitchNumber,type,startTime,endTime,hasOutcome';
+    'playEvents,details,call,reviewDetails,isOverturned,inProgress,reviewType,index,challengeTeamId,runners,' +
+    'isScoringEvent,playIndex,movement,index,isPitch,pitchNumber,type,hasOutcome,' +
+    /* Official event instants. `fields` is a projection: any field left out is
+     * stripped from the response, so the play/pitch start & end times used for
+     * the official clock MUST be requested explicitly. */
+    'startTime,endTime';
 
-  var COUNTERS_FIELDS = 'gameData,review,absChallenges,hasChallenges,away,home,used,remaining,usedSuccessful,usedFailed';
+  var COUNTERS_FIELDS = 'gameData,review,absChallenges,hasChallenges,away,home,used,remaining,usedSuccessful,usedFailed,' +
+    /* venue carries the ballpark's official time zone used by the event clock. */
+    'venue,id,name,timeZone';
 
   var FILTERS = [
     { id: 'all', label: 'All' },
@@ -72,6 +78,7 @@
     absFetchedRevCount: Object.create(null),
     lastGameDate: undefined,
     lookingForRecent: false,
+    flaggedOpen: false,
   };
 
   function $(id) { return document.getElementById(id); }
@@ -435,8 +442,13 @@
     var game = result.game;
     var plays = Reviews.playsOf(result.payload);
     var teams = teamsOf(game);
-    var gameState = captureGameState(game, result.payload);
-    var zone = (global.Official && global.Official.zoneFor) ? global.Official.zoneFor(result.payload) : '';
+    /* The full live feed (gameData + linescore) is the authoritative source for
+     * the game state; the play-by-play payload carries no gameData. When the
+     * counter request was skipped or failed, fall back to whatever payload we
+     * do have and leave unpublished fields null. */
+    var stateFeed = result.countersPayload || result.payload;
+    var gameState = captureGameState(game, stateFeed);
+    var zone = (global.Official && global.Official.zoneFor) ? global.Official.zoneFor(stateFeed) : '';
     if (zone) teams.timeZone = zone;
     var meta = { gamePk: game.gamePk, teams: teams, feed: result.payload };
 
@@ -483,6 +495,9 @@
          * captured with it (score/outs/count/pitcher/batter). */
         eventTimeIso: review.eventTimeIso || null,
         gameState: gameState,
+        /* Stored on the entry itself too: the row renderer, the persisted log
+         * and the mirrored scoring rows all read these top-level fields. */
+        eventState: review.eventState || null,
         gameStateAtEvent: review.eventState || null,
         firstSeenLabel: MLB.formatGameTime(game.gameDate),
       };
@@ -542,6 +557,7 @@
         eventTimeLabel: row.eventTimeLabel || '',
         eventTimeIso: row.eventTimeIso || null,
         gameState: gameState,
+        eventState: row.eventState || null,
         gameStateAtEvent: row.eventState || null,
         review: {
           typeLabel: 'Official Scorer Ruling Pending',
@@ -1156,14 +1172,10 @@
           : '');
     }
 
-    /* Irregularity notes that name this entry's id belong on this row only —
-     * never repeat a game's first note on every row. Game-level notes (no
-     * entry id) render once as flagged rows in renderList. */
-    var irregularity = '';
-    (state.irregularities[entry.gamePk] || []).some(function (n) {
-      if (entry.id && n.indexOf(entry.id) !== -1) { irregularity = n; return true; }
-      return false;
-    });
+    /* Provenance notes (for example "before-review score was not observed")
+     * are NOT tracker text: they are collected in the collapsed flagged strip
+     * by renderFlaggedStrip() and published on flagged.html, so the alert row
+     * itself only ever carries official values. */
 
     return '<div class="' + cls + '">' +
       '<div class="feed-avatar">' + avatar + '</div>' +
@@ -1182,7 +1194,6 @@
         absLine + changeHtml + pendingHtml +
         (trackerHtml ? trackerHtml : '') +
         (counterText ? '<div class="counter-note"' + (counterSummaryTitle ? ' title="' + UI.esc(counterSummaryTitle) + '"' : '') + '>' + UI.esc(counterText) + '</div>' : '') +
-        (irregularity ? '<div class="feed-irregular">⚠️ ' + UI.esc(irregularity) + '</div>' : '') +
         '<div class="feed-chips">' + chips.join('') + '</div>' +
       '</div>' +
     '</div>';
@@ -1231,24 +1242,6 @@
     render();
   }
 
-  /* One flagged row for a game-level irregularity (a note that names no
-   * entry). Rendered once per note above the entry rows: flagged for review,
-   * never corrected or hidden (uploaded reviews.html footer). */
-  function flaggedRowHtml(entry, note) {
-    return '<div class="feed-row flagged-row">' +
-      '<div class="feed-avatar">🚩</div>' +
-      '<div class="feed-body">' +
-        '<div class="feed-top">' +
-          '<a href="game.html?gamePk=' + encodeURIComponent(entry.gamePk) + '&date=' + encodeURIComponent(state.date) + '"><b>' + UI.esc(entry.matchupLabel || '') + '</b></a>' +
-          '<span>Flagged for review</span>' +
-          '<a href="https://statsapi.mlb.com/api/v1/game/' + encodeURIComponent(entry.gamePk) + '/playByPlay" target="_blank" rel="noopener" title="Official MLB StatsAPI play-by-play source">MLB API ↗</a>' +
-        '</div>' +
-        '<div class="feed-irregular">⚠️ ' + UI.esc(note) + '</div>' +
-        '<div class="feed-chips">' + UI.chip('Irregularity', 'chip-warn') + UI.chip('Source data', 'chip-review') + '</div>' +
-      '</div>' +
-    '</div>';
-  }
-
   function render() {
     renderBanner();
     renderTabs();
@@ -1275,19 +1268,50 @@
       }
       return;
     }
-    var flagged = [];
-    var seenGames = Object.create(null);
-    rows.forEach(function (e) {
-      if (!e || seenGames[e.gamePk]) return;
-      seenGames[e.gamePk] = true;
-      (state.irregularities[e.gamePk] || []).forEach(function (n) {
+    list.innerHTML = rows.map(renderRow).join('');
+    renderFlaggedStrip(rows);
+  }
+
+  /* Bounded, collapsed list of provenance notes. It lives BELOW the alert
+   * stream (its own container, capped height) so a long list of notes can
+   * never push alerts around or re-order the feed, and it can be collapsed
+   * away entirely while a game is being watched. Notes are never deleted —
+   * they are also published on flagged.html. */
+  var FLAGGED_VISIBLE_MAX = 25;
+
+  function renderFlaggedStrip(rows) {
+    var el = $('flagged-strip');
+    if (!el) return;
+    var games = Object.create(null);
+    rows.forEach(function (e) { if (e && e.gamePk) games[e.gamePk] = e; });
+    var items = [];
+    Object.keys(games).forEach(function (pk) {
+      var notes = state.irregularities[pk] || [];
+      notes.forEach(function (n) {
         var namesEntry = state.entries.some(function (x) {
-          return x && x.gamePk === e.gamePk && x.id && n.indexOf(x.id) !== -1;
+          return x && x.gamePk === Number(pk) && x.id && n.indexOf(x.id) !== -1;
         });
-        if (!namesEntry) flagged.push(flaggedRowHtml(e, n));
+        items.push({ note: n, gamePk: Number(pk), entry: games[pk], onRow: namesEntry });
       });
     });
-    list.innerHTML = flagged.join('') + rows.map(renderRow).join('');
+    if (!items.length) {
+      el.innerHTML = '';
+      el.classList.remove('is-open');
+      return;
+    }
+    var overflow = Math.max(0, items.length - FLAGGED_VISIBLE_MAX);
+    el.innerHTML = '<details class="flagged-details"' + (state.flaggedOpen ? ' open' : '') + '>' +
+      '<summary>🚩 ' + items.length + ' provenance / irregularity note' + (items.length === 1 ? '' : 's') +
+        ' — kept out of the alert rows (see <a href="flagged.html">Flagged for Review</a>)</summary>' +
+      '<ul class="flagged-list">' +
+        items.slice(0, FLAGGED_VISIBLE_MAX).map(function (item) {
+          return '<li><a href="game.html?gamePk=' + encodeURIComponent(item.gamePk) + '&date=' +
+            encodeURIComponent(state.date) + '">' + UI.esc(item.entry.matchupLabel || ('game ' + item.gamePk)) + '</a> ' +
+            UI.esc(item.note) + (item.onRow ? '' : ' <span class="scoring-sub">(game-level)</span>') + '</li>';
+        }).join('') +
+        (overflow ? '<li>… and ' + overflow + ' more (published on flagged.html)</li>' : '') +
+      '</ul></details>';
+    el.classList.add('is-open');
   }
 
   function updateChrome() {
@@ -1409,6 +1433,12 @@
     var refreshBtn = $('refresh-btn');
     if (refreshBtn) refreshBtn.addEventListener('click', function () { scan(); });
 
+    var flaggedEl = $('flagged-strip');
+    if (flaggedEl) {
+      flaggedEl.addEventListener('toggle', function (evt) {
+        if (evt.target && evt.target.tagName === 'DETAILS') state.flaggedOpen = evt.target.open;
+      }, true);
+    }
     var tabs = $('feed-tabs');
     if (tabs) {
       tabs.addEventListener('click', function (evt) {
@@ -1455,6 +1485,7 @@
     testSound: testSound,
     toggleNotify: toggleNotify,
     scan: scan,
+    sweep: sweep,
     state: state,
     SCAN_MS: SCAN_MS,
     STATUS_SWEEP_MS: STATUS_SWEEP_MS,

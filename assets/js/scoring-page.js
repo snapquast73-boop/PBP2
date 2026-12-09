@@ -99,7 +99,7 @@
     if (!isFinite(ms)) {
       return '<span class="scoring-missing" title="The official payload carries no timestamp for this play">not published</span>';
     }
-    var utc = new Date(ms).toISOString().replace('T', ' ').replace('.000Z', ' UTC').replace('Z', ' UTC');
+    var utc = new Date(ms).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
     var zone = row.venueTimeZone || '';
     var local = '';
     if (zone) {
@@ -147,7 +147,7 @@
     var history = Array.isArray(row.history) && row.history.length > 1
       ? '<div class="scoring-history">' + row.history.map(function (step) {
           return '<div><b>' + UI.esc(step.label || '') + '</b> ' + UI.esc(step.description || '') +
-            (step.at ? ' <span class="scoring-sub">' + UI.esc(String(step.at).replace('T', ' ').replace('Z', ' UTC')) + '</span>' : '') + '</div>';
+            (step.at ? ' <span class="scoring-sub">' + UI.esc(String(step.at).slice(0, 19).replace('T', ' ') + ' UTC') + '</span>' : '') + '</div>';
         }).join('') + '</div>'
       : '';
     return '<tr>' +
@@ -164,7 +164,7 @@
       '</td>' +
       stateCells(row) +
       '<td>' + dash(row.officialWording, 'No official registry wording for this code') + history + '</td>' +
-      '<td class="scoring-observed">' + dash(row.observedAt ? String(row.observedAt).replace('T', ' ').replace('Z', ' UTC') : '',
+      '<td class="scoring-observed">' + dash(row.observedAt ? String(row.observedAt).slice(0, 19).replace('T', ' ') + ' UTC' : '',
         'The row was not time-stamped when recorded') + '</td>' +
       '<td>' + sourceCell(row) + '</td>' +
     '</tr>';
@@ -216,6 +216,8 @@
         'pending ruling or reclassifying a completed play. This log is stored in this browser and survives a refresh.</div></div>';
       return;
     }
+    wrap.setAttribute('data-rows', String(rows.length));
+    wrap.setAttribute('data-latest', rows[0] && rows[0].eventTimeIso ? rows[0].eventTimeIso : '');
     wrap.innerHTML = '<table class="scoring-table"><thead><tr>' +
       '<th>Official event time</th><th>Game / inning</th><th>At bat</th>' +
       '<th>Before (official wording)</th><th>After (official wording)</th>' +

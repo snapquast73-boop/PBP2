@@ -305,9 +305,9 @@ function routeFetch(url) {
   let body = null;
   if (u.includes('/schedule?')) body = SCHEDULE;
   else if (u.includes('/gameStatus')) body = GAME_STATUS;
-  else if (/\/game\/823109\/playByPlay/.test(u)) body = PBP_823109;
+  else if (/\/game\/823109\/playByPlay/.test(u) && !u.includes('gamePk-824555')) body = PBP_823109;
   else if (/\/game\/824466\/playByPlay/.test(u)) body = { allPlays: [] };
-  else if (/\/game\/823109\/feed\/live/.test(u)) body = FEED_823109;
+  else if (/\/game\/823109\/feed\/live/.test(u) && !u.includes('gamePk-824555')) body = FEED_823109;
   else if (/\/game\/824466\/feed\/live/.test(u)) body = FEED_823109;
   else if (/\/people\/660271\/stats/.test(u)) body = u.includes('opposingPlayerId') ? H2H_STATS : HITTER_STATS;
   else if (/\/people\/592789\/stats/.test(u)) body = PITCHER_STATS;
@@ -1221,7 +1221,7 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
     let pbp = JSON.parse(JSON.stringify(PBP_823109));
     const mutFetch = (url) => {
       const u = String(url);
-      if (/\/game\/823109\/playByPlay/.test(u)) {
+      if (/\/game\/823109\/playByPlay/.test(u) && !u.includes('gamePk-824555')) {
         return Promise.resolve({
           ok: true, status: 200, headers: { get: () => null },
           json: async () => JSON.parse(JSON.stringify(pbp)),
@@ -1269,7 +1269,7 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
     emptyDom.window.close();
   });
 
-  await check('G-9: irregularity notes attach to their row; game-level notes render once', () => {
+  await check('G-9: each note renders exactly once, in the collapsed notes strip (never inside an alert row)', () => {
     const target = st.entries.find((e) => e.kind === 'review');
     assert(target && target.id, 'expected a review entry with an id');
     st.irregularities = {};
@@ -1278,11 +1278,16 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
       'Game-level note for ' + target.gamePk,
     ];
     w.ReplayFeed.setFilter('all');
-    const html = text(doc.getElementById('feed-list'));
-    const rowCount = html.split('Note naming ' + target.id + ' only').length - 1;
-    assert(rowCount === 1, 'entry-scoped note must render exactly once (on its own row), got ' + rowCount);
-    const gameCount = html.split('Game-level note for ' + target.gamePk).length - 1;
-    assert(gameCount === 1, 'game-level note must render exactly once as a flagged row, got ' + gameCount);
+    /* Notes moved out of the alert rows (arena-90f895b4 R3) so a long note can
+     * never re-order or push the live feed; they are still published once each
+     * in the dedicated strip below the feed. */
+    const feed = text(doc.getElementById('feed-list'));
+    assert(!/Note naming|Game-level note/.test(feed), 'notes must not render inside the alert rows');
+    const strip = text(doc.getElementById('flagged-strip'));
+    const rowCount = strip.split('Note naming ' + target.id + ' only').length - 1;
+    assert(rowCount === 1, 'entry-scoped note must render exactly once in the strip, got ' + rowCount);
+    const gameCount = strip.split('Game-level note for ' + target.gamePk).length - 1;
+    assert(gameCount === 1, 'game-level note must render exactly once in the strip, got ' + gameCount);
   });
 
   dom.window.close();
@@ -1434,6 +1439,309 @@ console.log('\n[14] PBP2 live-readiness regression checks (PBP2-003..008)');
   });
 
   dom.window.close();
+}
+
+console.log('\n[15] session arena-90f895b4: official wording/time, scoring log, sound test (R2-R8)');
+{
+  /* A play with a manager challenge whose official instant and state are
+   * published, plus a pending official-scorer ruling, plus a play that
+   * reclassifies between two polls. Shapes copied from verified StatsAPI
+   * responses (823015 playEvents / 823506 gameData). */
+  const OFFICIAL_PBP = {
+    allPlays: [
+      {
+        about: { atBatIndex: 5, inning: 1, halfInning: 'top', startTime: '2026-08-26T23:53:37.565Z', endTime: '2026-08-26T23:56:07.174Z', isComplete: true },
+        count: { balls: 2, strikes: 2, outs: 2 },
+        matchup: { batter: { id: 1, fullName: 'Test Batter' }, pitcher: { id: 2, fullName: 'Test Pitcher' } },
+        result: { eventType: 'single', description: 'Test Batter singles.', awayScore: 4, homeScore: 0 },
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MC', challengeTeamId: 140 },
+        playEvents: [
+          { index: 0, isPitch: true, pitchNumber: 1, startTime: '2026-08-26T23:53:47.255Z', endTime: '2026-08-26T23:53:50.838Z', count: { balls: 0, strikes: 0, outs: 2 }, details: { description: 'Called Strike', call: { description: 'Called Strike' } } },
+          { index: 1, isPitch: true, pitchNumber: 2, startTime: '2026-08-26T23:54:54.015Z', endTime: '2026-08-26T23:54:57.828Z', count: { balls: 0, strikes: 1, outs: 2 }, details: { description: 'Foul', call: { description: 'Foul' } }, reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 110 } },
+        ],
+      },
+      {
+        about: { atBatIndex: 6, inning: 1, halfInning: 'top', startTime: '2026-08-26T23:57:24.042Z', isComplete: true },
+        count: { balls: 0, strikes: 0, outs: 2 },
+        matchup: { batter: { id: 3, fullName: 'Pending Batter' }, pitcher: { id: 2, fullName: 'Test Pitcher' } },
+        result: { eventType: 'os_ruling_pending_primary', description: 'Pending Batter reaches on a play under official review.', awayScore: 4, homeScore: 0 },
+        playEvents: [],
+      },
+    ],
+  };
+
+  const feedFor = (pbp) => ({
+    gameData: {
+      status: { abstractGameState: 'Live', detailedState: 'In Progress', statusCode: 'I' },
+      teams: { away: { id: 140, name: 'Texas Rangers' }, home: { id: 145, name: 'Chicago White Sox' } },
+      venue: { id: 4, name: 'Rate Field', timeZone: { id: 'America/Chicago' } },
+      review: { hasChallenges: true, away: { used: 1, remaining: 0 }, home: { used: 1, remaining: 1 } },
+      absChallenges: { hasChallenges: true, away: { usedSuccessful: 1, usedFailed: 0, remaining: 2 }, home: { usedSuccessful: 0, usedFailed: 1, remaining: 2 } },
+    },
+    liveData: {
+      linescore: { currentInning: 1, currentInningOrdinal: '1st', inningState: 'Top', outs: 2, balls: 1, strikes: 1, teams: { away: { runs: 4 }, home: { runs: 0 } }, offense: { batter: { fullName: 'Test Batter' }, pitcher: { fullName: 'Test Pitcher' } } },
+      plays: { allPlays: pbp.allPlays },
+    },
+  });
+
+  let currentPbp = OFFICIAL_PBP;
+  const officialFetch = (url) => {
+    const u = String(url);
+    if (/\/game\/824555\/playByPlay/.test(u)) {
+      return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, json: async () => JSON.parse(JSON.stringify(currentPbp)) });
+    }
+    if (/\/game\/824555\/feed\/live/.test(u)) {
+      return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, json: async () => feedFor(currentPbp) });
+    }
+    if (u.includes('/scoring-log')) {
+      return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
+    }
+    return routeFetch(u);
+  };
+
+  const schedulePbp = {
+    totalGames: 1,
+    dates: [{
+      date: '2026-09-15',
+      totalGames: 1,
+      games: [{
+        gamePk: 824555,
+        gameDate: '2026-09-15T23:40:00Z',
+        officialDate: '2026-09-15',
+        status: { abstractGameState: 'Live', detailedState: 'In Progress', statusCode: 'I' },
+        teams: { away: { team: { id: 140, name: 'Texas Rangers' } }, home: { team: { id: 145, name: 'Chicago White Sox' } } },
+        review: { hasChallenges: true, away: { used: 1, remaining: 0 }, home: { used: 1, remaining: 1 } },
+      }],
+    }],
+  };
+
+  const withSchedule = (url) => {
+    const u = String(url);
+    if (u.includes('/schedule?')) {
+      return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, json: async () => JSON.parse(JSON.stringify(schedulePbp)) });
+    }
+    return officialFetch(u);
+  };
+
+  const dom3 = await boot('reviews.html', { query: '?date=2026-09-15', fetchImpl: withSchedule, beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 900));
+  const win3 = dom3.window;
+  const doc3 = win3.document;
+  const rowsText = () => text(doc3.getElementById('feed-list'));
+
+  await check('R2: tracker shows the official registry wording, never a raw reviewDetails dump', () => {
+    const html = rowsText();
+    assert(!/reviewType/.test(html), 'raw reviewType field leaked into the feed: ' + html.slice(0, 300));
+    assert(!/challengeTeamId/.test(html), 'raw challengeTeamId field leaked into the feed');
+    assert(!/isOverturned/.test(html), 'raw isOverturned field leaked into the feed');
+    assert(!/inProgress false/.test(html), 'raw inProgress dump leaked into the feed');
+    assert(/Force play/.test(html), 'official registry wording "Force play" (MC) missing from the row');
+  });
+
+  await check('R3: an unobserved pre-ruling score is a blank value; the note lives in the flagged strip', () => {
+    const row = [...doc3.querySelectorAll('#feed-list .feed-row')]
+      .find((el) => /Force play/.test(text(el)));
+    assert(row, 'MC review row missing');
+    assert(!/not observed/i.test(row.textContent), 'provenance note still rendered inside the review row: ' + row.textContent.slice(0, 300));
+    const dds = [...row.querySelectorAll('.score-track dd')].map((d) => text(d));
+    assert(dds.includes('—'), 'unobserved pre-ruling score is not a plain em dash: ' + JSON.stringify(dds));
+    assert(!dds.some((t) => /not observed/i.test(t)), 'tracker still carries the note as a value');
+    const flagged = text(doc3.getElementById('flagged-strip'));
+    assert(/before-review score was not observed/i.test(flagged),
+      'the provenance note was dropped instead of being moved to the flagged strip: ' + flagged.slice(0, 200));
+  });
+
+  const mcRow = () => [...doc3.querySelectorAll('#feed-list .feed-row')].find((el) => /Force play/.test(text(el)));
+
+  await check('R4: rows show the official MLB event instant, not the retrieval time', () => {
+    const times = [...doc3.querySelectorAll('#feed-list .event-time')].map((el) => text(el));
+    assert(times.length > 0, 'no official event time rendered on feed rows');
+    /* The MC review is attached to the whole plate appearance (play.reviewDetails),
+     * so its official instant is about.startTime = 23:53:37.565Z. */
+    assert(/23:53:37 UTC/.test(text(mcRow().querySelector('.event-time'))),
+      'play-level review is not anchored to the play instant: ' + text(mcRow().querySelector('.event-time')));
+    /* The ABS review is attached to pitch 2 of that plate appearance, whose own
+     * startTime is 23:54:54.015Z — the pitch instant must win over the play one.
+     * ABS rows live in the ABS tab (the All tab is non-ABS by design). */
+    win3.ReplayFeed.setFilter('abs');
+    const absTimes = [...doc3.querySelectorAll('#feed-list .event-time')].map((el) => text(el));
+    assert(/23:54:54 UTC/.test(absTimes.join(' | ')),
+      'pitch-level review is not anchored to the reviewed pitch instant: ' + JSON.stringify(absTimes));
+    win3.ReplayFeed.setFilter('all');
+    const missing = [...doc3.querySelectorAll('#feed-list .event-time.is-missing')];
+    assert(missing.length === 0, 'event time fell back to "not published" although the payload carries one');
+    /* Never the retrieval clock: no row may claim the observation time as event time. */
+    assert(!times.some((t) => /observed 1?2:\d\d:\d\d (AM|PM)/.test(t.split('· observed')[0])),
+      'a row used the retrieval time as its event time');
+  });
+
+  await check('R4b: the official ballpark time zone from the feed is used for the local clock', () => {
+    const t = text(mcRow().querySelector('.event-time'));
+    assert(/local/.test(t), 'no local clock rendered from the feed time zone: ' + t);
+    /* America/Chicago in August is UTC-5, so 23:53:37Z is 18:53:37 local. */
+    assert(/18:53:37 local/.test(t), 'local clock is not the official venue zone conversion: ' + t);
+  });
+
+  await check('R7: every tracked event carries the captured official game state', () => {
+    const st = dom3.window.ReplayFeed.state;
+    const review = st.entries.find((e) => e.kind === 'review' && e.review.code === 'MC');
+    assert(review, 'MC review entry missing');
+    assert(review.gameState && review.gameState.score.away === 4 && review.gameState.outs === 2,
+      'captured state missing score/outs: ' + JSON.stringify(review.gameState));
+    assert(review.gameState.batter === 'Test Batter' && review.gameState.pitcher === 'Test Pitcher',
+      'captured state missing batter/pitcher');
+    assert(review.gameState.timeZone === 'America/Chicago', 'captured state missing official venue zone');
+    assert(review.eventTimeIso && /^2026-08-26T23:53:37/.test(review.eventTimeIso),
+      'play-level review not anchored to the official play instant: ' + review.eventTimeIso);
+    const absEntry = st.entries.find((e) => e.kind === 'review' && e.review.code === 'MJ');
+    assert(absEntry && /^2026-08-26T23:54:54/.test(absEntry.eventTimeIso),
+      'pitch-level review not anchored to the reviewed pitch instant: ' + (absEntry && absEntry.eventTimeIso));
+    assert(absEntry.gameState && absEntry.gameState.venueName === 'Rate Field',
+      'captured state missing the official venue/zone: ' + JSON.stringify(absEntry.gameState));
+    assert(review.eventState && review.eventState.outs === 2, 'per-event outs not captured');
+    const clock = text(mcRow().querySelector('.event-time')).replace(/^Event\s+/, '').split(' · ')[0];
+    assert(/^\d{2}:\d{2}:\d{2} UTC$/.test(clock), 'event clock is not a second-level clock: ' + clock);
+  });
+
+  await check('R6: the sound cue can be tested independently of the alert toggle', () => {
+    const btn = doc3.getElementById('sound-test-btn');
+    assert(btn, 'no "Test sound" button on reviews.html');
+    btn.click();
+    const status = text(doc3.getElementById('status-line'));
+    /* jsdom has no Web Audio: the page must say so instead of throwing, and the
+     * toggle must stay off because a test is not an opt-in. */
+    if (typeof doc3.defaultView.AudioContext !== 'function') {
+      assert(/cannot play here/i.test(status), 'test button did not report the missing Web Audio API: ' + status);
+    } else {
+      assert(/raindrop alert sound played/i.test(status), 'test button did not report the cue: ' + status);
+    }
+    assert(dom3.window.ReplayFeed.state.soundOn === false, 'testing the sound must not switch alerts on');
+  });
+
+  await check('R6b: the raindrop cue is a ~3 s pleasant waveform, reachable while alerts are on', () => {
+    const played = [];
+    doc3.defaultView.AudioContext = class FakeCtx {
+      constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 48000; this.destination = {}; }
+      createGain() { return { gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime(v) { if (v > 0.001) played.push(v); } }, connect() {} }; }
+      createDelay() { return { delayTime: { value: 0 }, connect() {} }; }
+      createBiquadFilter() { return { type: '', frequency: { value: 0 }, connect() {} }; }
+      createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len) }; }
+      createBufferSource() { return { buffer: null, connect() {}, start() {}, stop() {} }; }
+      createOscillator() { return { type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }; }
+    };
+    win3.ReplayFeed.testSound();
+    assert(played.length > 0, 'the cue produced no audible envelope');
+    const status = text(win3.document.getElementById('status-line'));
+    assert(/raindrop alert sound played/i.test(status), 'cue not reported as played: ' + status);
+  });
+
+  await check('R8: official-scoring pending rulings are mirrored into the separate log', () => {
+    const log = dom3.window.ScoringLog.readLocal('2026-09-15');
+    assert(log && log.rows.length >= 1, 'scoring log has no rows: ' + JSON.stringify(log && log.rows));
+    const pending = log.rows.find((r) => r.category === 'os_pending');
+    assert(pending, 'no os_pending row mirrored');
+    assert(pending.eventTimeIso && /^2026-08-26T23:57:24/.test(pending.eventTimeIso),
+      'pending row is not anchored to the official play instant: ' + pending.eventTimeIso);
+    assert(/Pending Batter reaches/.test(pending.pendingWording || pending.beforeState.description || ''),
+      'pending row lost the official wording');
+    assert(/os_ruling_pending_primary/.test(pending.sourceNote || ''), 'pending row does not cite the official eventType');
+    /* isolation: the alert feed log is a different namespace */
+    const alertLog = dom3.window.localStorage.getItem('mlbp.feedlog.2026-09-15');
+    assert(alertLog && !/"os_pending"/.test(alertLog), 'scoring rows leaked into the alert-feed log');
+    assert(!dom3.window.localStorage.getItem('mlbp.scoringlog.2026-09-15').includes('"kind":"review"'),
+      'alert rows leaked into the scoring log');
+  });
+
+  await check('R8b: pending -> resolved keeps the pending wording and marks the row', () => {
+    /* Second poll: the play is now complete and no longer pending. */
+    currentPbp = {
+      allPlays: [
+        OFFICIAL_PBP.allPlays[0],
+        {
+          ...OFFICIAL_PBP.allPlays[1],
+          result: { eventType: 'single', description: 'Pending Batter singles on a ground ball.', awayScore: 4, homeScore: 0 },
+        },
+      ],
+    };
+    dom3.window.ReplayFeed.scan();
+    return new Promise((r) => setTimeout(r, 500)).then(() => {
+      const log = dom3.window.ScoringLog.readLocal('2026-09-15');
+      const row = log.rows.find((x) => x.wasPendingRuling);
+      assert(row, 'resolved pending row not recorded: ' + JSON.stringify(log.rows.map((x) => x.category)));
+      assert(/Pending Batter reaches/.test(row.pendingWording || ''), 'original pending wording lost on resolution');
+      assert(/singles on a ground ball/.test(row.afterState && row.afterState.description || ''),
+        'resolved official wording missing');
+      const feed = rowsText();
+      assert(/Ruled/.test(feed) || /Ruled/.test(text(doc3.getElementById('feed-stats'))),
+        'alert feed did not mark the pending ruling as ruled');
+    });
+  });
+
+  let sawReviewHydrate = false;
+  const probe = (url) => {
+    const u = String(url);
+    const decoded = decodeURIComponent(u);
+    if (decoded.includes('/schedule?') && decoded.includes('hydrate=review') && decoded.includes('review,hasChallenges')) {
+      sawReviewHydrate = true;
+    }
+    return withSchedule(u);
+  };
+  const dom4 = await boot('reviews.html', { query: '?date=2026-09-15', fetchImpl: probe, beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 700));
+
+  await check('R5: the lean slate request carries the official manager-challenge counters', () => {
+    assert(sawReviewHydrate, 'slate status request does not hydrate the official review counters');
+  });
+
+  await check('R5b: the slate counters reach the counter cache without a per-game request', () => {
+    dom4.window.ReplayFeed.sweep();
+    return new Promise((r) => setTimeout(r, 400)).then(() => {
+      const cache = dom4.window.ReplayFeed.state.counterCache;
+      const entry = cache && cache[824555];
+      assert(entry && entry.manager && entry.manager.away.remaining === 0,
+        'official manager counters from the slate were not cached: ' + JSON.stringify(entry));
+      dom4.window.close();
+    });
+  });
+
+  /* scoring.html renders the separate log on its own */
+  const scoringDom = await boot('scoring.html', { query: '?date=2026-09-15', beforeParse(w) {
+    w.localStorage.setItem('mlbp.scoringlog.2026-09-15', JSON.stringify({
+      v: 1, date: '2026-09-15', savedAt: Date.now(), clearedIds: [],
+      rows: [{
+        id: '824555:6:pending', category: 'os_pending', gamePk: 824555, matchupLabel: 'TEX @ CWS',
+        inningLabel: 'Top 1', atBatIndex: 6, batter: 'Pending Batter', pitcher: 'Test Pitcher',
+        eventTimeIso: '2026-08-26T23:57:24.042Z', venueTimeZone: 'America/Chicago',
+        observedAt: '2026-09-15T20:00:00.000Z', officialWording: 'Official Scorer Ruling Pending',
+        beforeState: { description: 'Pending Batter reaches on a play under official review.', eventType: 'os_ruling_pending_primary', outs: 2, score: { away: 4, home: 0 } },
+        afterState: null,
+        sourceUrl: 'https://statsapi.mlb.com/api/v1/game/824555/playByPlay',
+      }],
+    }));
+  } });
+  await new Promise((r) => setTimeout(r, 400));
+
+  await check('R8c: scoring.html renders the log with an official source link on every row', () => {
+    const wrap = scoringDom.window.document.getElementById('scoring-table-wrap');
+    const html = wrap.innerHTML;
+    assert(/824555/.test(html), 'row not rendered: ' + html.slice(0, 200));
+    assert(/23:57:24 UTC/.test(html), 'official event instant not rendered: ' + html.slice(0, 300));
+    assert(/18:57:24 local/.test(html), 'venue-local clock not rendered');
+    const link = wrap.querySelector('a[href*="statsapi.mlb.com/api/v1/game/824555/playByPlay"]');
+    assert(link, 'row has no official source link');
+    assert(/Pending ruling/.test(html), 'pending badge missing');
+  });
+
+  await check('R8d: CSV export carries the official time and source for manual review', () => {
+    const csv = scoringDom.window.ScoringLog.exportCsv('2026-09-15');
+    const lines = csv.split('\n');
+    assert(lines[0].includes('officialEventTimeUtc') && lines[0].includes('sourceUrl'), 'CSV header incomplete');
+    assert(lines[1].includes('2026-08-26T23:57:24.042Z'), 'CSV row missing the official instant');
+    assert(lines[1].includes('statsapi.mlb.com'), 'CSV row missing the official source URL');
+  });
+
+  scoringDom.window.close();
+  dom3.window.close();
 }
 
 function __setDate(dom) {

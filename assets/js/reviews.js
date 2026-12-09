@@ -368,7 +368,11 @@
         var officialTime = (Official && Official.eventTime)
           ? Official.eventTime(play, reviewedEvent)
           : (about.startTime ? { iso: about.startTime, ms: Date.parse(about.startTime), raw: about.startTime } : null);
-        var playOuts = (play.count && typeof play.count.outs === 'number') ? play.count.outs : null;
+        /* Outs credited for this event: the reviewed pitch's own count when the
+         * payload carries one, else the plate appearance's final count. */
+        var reviewedCount = reviewedEvent && reviewedEvent.count;
+        var playOuts = (reviewedCount && typeof reviewedCount.outs === 'number') ? reviewedCount.outs
+          : ((play.count && typeof play.count.outs === 'number') ? play.count.outs : null);
         var eventState = {
           outs: playOuts,
           countAfter: null,
