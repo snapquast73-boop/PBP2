@@ -258,6 +258,112 @@ function writeLogToDisk(dateStr, payload) {
   }
 }
 
+/* --------------------------------------------------- official scoring log store
+ * Deliberately a separate directory, file prefix, merge function and SSE
+ * channel from the alert feed above. A corrupt or oversized scoring log can
+ * therefore never block, slow or overwrite /api/feed-log (and vice versa).
+ * Rows are keyed by their own `id` (gamePk:atBatIndex:eventType) and merged so
+ * the earliest observed "before" wording and every distinct wording step
+ * survive a rewrite.
+ */
+const SCORING_DIR = path.join(DATA_DIR, 'scoring-log');
+
+function getScoringFilePath(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  try { fs.mkdirSync(SCORING_DIR, { recursive: true }); } catch (_) {}
+  return path.join(SCORING_DIR, `scoring-log-${dateStr}.json`);
+}
+
+function isScoringRow(row) {
+  return !!(row && typeof row === 'object' && row.id &&
+    (row.category === 'os_pending' || row.category === 'scoring_change'));
+}
+
+function mergeScoringLogs(existing, incoming, dateStr) {
+  const base = (existing && Array.isArray(existing.rows)) ? existing : { v: 1, date: dateStr, rows: [], clearedIds: [] };
+  const add = (incoming && Array.isArray(incoming.rows)) ? incoming : { v: 1, date: dateStr, rows: [], clearedIds: [] };
+  const byId = new Map();
+  const take = (row) => {
+    if (!isScoringRow(row)) return;
+    const prev = byId.get(row.id);
+    if (!prev) { byId.set(row.id, row); return; }
+    const merged = { ...prev, ...row };
+    if (prev.category === 'os_pending' && row.category === 'scoring_change') {
+      merged.category = 'scoring_change';
+      merged.wasPendingRuling = true;
+    }
+    if (prev.beforeState && !merged.beforeState) merged.beforeState = prev.beforeState;
+    if (prev.initialCall && !merged.initialCall) merged.initialCall = prev.initialCall;
+    const pi = Date.parse(prev.eventTimeIso);
+    const ni = Date.parse(row.eventTimeIso);
+    if (Number.isFinite(pi) && (!Number.isFinite(ni) || pi <= ni)) merged.eventTimeIso = prev.eventTimeIso;
+    const history = [];
+    const seen = new Set();
+    [...(prev.history || []), ...(row.history || [])].forEach((step) => {
+      const sig = `${step && step.label}|${step && step.description}|${step && step.at}`;
+      if (!step || seen.has(sig)) return;
+      seen.add(sig);
+      history.push(step);
+    });
+    if (history.length > 1) merged.history = history.slice(-12);
+    byId.set(row.id, merged);
+  };
+  base.rows.forEach(take);
+  add.rows.forEach(take);
+  const cleared = new Set([...(base.clearedIds || []), ...(add.clearedIds || [])]);
+  const rows = [...byId.values()]
+    .filter((row) => !cleared.has(row.id))
+    .sort((a, b) => {
+      const ta = Date.parse(a.eventTimeIso);
+      const tb = Date.parse(b.eventTimeIso);
+      if (Number.isFinite(ta) && Number.isFinite(tb) && tb !== ta) return tb - ta;
+      if (Number.isFinite(ta) && !Number.isFinite(tb)) return -1;
+      if (!Number.isFinite(ta) && Number.isFinite(tb)) return 1;
+      return String(b.id).localeCompare(String(a.id));
+    })
+    .slice(0, 800);
+  return { v: 1, date: dateStr, savedAt: Date.now(), rows, clearedIds: [...cleared].slice(-800) };
+}
+
+function readScoringFromDisk(dateStr) {
+  const filePath = getScoringFilePath(dateStr);
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch (err) {
+    console.warn(`[server] could not read scoring log for ${dateStr}:`, err);
+    return null;
+  }
+}
+
+function writeScoringToDisk(dateStr, payload) {
+  const filePath = getScoringFilePath(dateStr);
+  if (!filePath) return null;
+  try {
+    const merged = mergeScoringLogs(readScoringFromDisk(dateStr), payload, dateStr);
+    const tempPath = `${filePath}.tmp.${Date.now()}`;
+    fs.writeFileSync(tempPath, JSON.stringify(merged, null, 2), 'utf8');
+    fs.renameSync(tempPath, filePath);
+    return merged;
+  } catch (err) {
+    console.error(`[server] could not write scoring log for ${dateStr}:`, err);
+    return null;
+  }
+}
+
+const scoringSseClients = new Set(); // { res, date }
+
+function broadcastScoringLog(dateStr, payload) {
+  if (!scoringSseClients.size) return 0;
+  let body;
+  try { body = JSON.stringify(payload); } catch (_) { return 0; }
+  const frame = `event: scoring-log\ndata: ${body}\n\n`;
+  let sent = 0;
+  scoringSseClients.forEach((client) => {
+    if (client.date !== dateStr) return;
+    if (sseWrite(client.res, frame)) sent += 1;
+  });
+  return sent;
+}
+
 const server = http.createServer((req, res) => {
   // CORS Preflight
   if (req.method === 'OPTIONS') {
@@ -279,6 +385,70 @@ const server = http.createServer((req, res) => {
   // Health check
   if (pathname === '/api/health') {
     sendJSON(res, 200, { status: 'ok', uptime: process.uptime() });
+    return;
+  }
+
+  // GET /api/scoring-log/stream?date=YYYY-MM-DD — SSE tail of the SEPARATE
+  // official-scoring log. Kept on its own path and its own client set so the
+  // alert-feed stream above is never delayed by it.
+  if (pathname === '/api/scoring-log/stream' && req.method === 'GET') {
+    const dateStr = reqUrl.searchParams.get('date');
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      sendError(res, 400, 'date query parameter in YYYY-MM-DD format is required');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.write(': scoring-log stream open\n\n');
+    const client = { res, date: dateStr };
+    scoringSseClients.add(client);
+    const keepAlive = setInterval(() => { sseWrite(res, ': keep-alive\n\n'); }, 25000);
+    req.on('close', () => { clearInterval(keepAlive); scoringSseClients.delete(client); });
+    return;
+  }
+
+  // GET /api/scoring-log?date=YYYY-MM-DD — the separate scoring log.
+  if (pathname === '/api/scoring-log' && req.method === 'GET') {
+    const dateStr = reqUrl.searchParams.get('date');
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      sendError(res, 400, 'date query parameter in YYYY-MM-DD format is required');
+      return;
+    }
+    const stored = readScoringFromDisk(dateStr);
+    sendJSON(res, 200, stored || { v: 1, date: dateStr, savedAt: Date.now(), rows: [], clearedIds: [] });
+    return;
+  }
+
+  // POST /api/scoring-log — merge rows into the separate scoring log.
+  if (pathname === '/api/scoring-log' && req.method === 'POST') {
+    let body = '';
+    let tooBig = false;
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 4 * 1024 * 1024) { tooBig = true; req.destroy(); }
+    });
+    req.on('end', () => {
+      if (tooBig) return;
+      let payload;
+      try { payload = JSON.parse(body); } catch (err) {
+        sendError(res, 400, 'invalid JSON body');
+        return;
+      }
+      const dateStr = (payload && payload.date) || reqUrl.searchParams.get('date');
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        sendError(res, 400, 'date (YYYY-MM-DD) is required');
+        return;
+      }
+      const merged = writeScoringToDisk(dateStr, payload);
+      if (!merged) { sendError(res, 500, 'could not persist the scoring log'); return; }
+      broadcastScoringLog(dateStr, merged);
+      sendJSON(res, 200, { ok: true, date: dateStr, rowCount: merged.rows.length });
+    });
     return;
   }
 

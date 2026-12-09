@@ -55,6 +55,7 @@
     entries: [],
     snapshots: Object.create(null),
     irregularities: Object.create(null),
+    gameStates: Object.create(null),
     finalSeen: Object.create(null),
     nextDue: Object.create(null),
     statusByPk: Object.create(null),
@@ -158,6 +159,16 @@
     return false;
   }
 
+  /* Bump the tracked entry in state.entries so renderIfChanged() sees the
+   * change (upsertEntry merges a copy, so direct field edits need this). */
+  function reindexEntry(entry) {
+    var idx = state.entries.indexOf(entry);
+    if (idx === -1) return;
+    entry.lastSeen = Date.now();
+    state.entries[idx] = entry;
+    state.lastRenderSignature = '';
+  }
+
   function noteIrregularity(gamePk, text) {
     if (!gamePk || !text) return;
     var list = state.irregularities[gamePk] || [];
@@ -174,6 +185,7 @@
     state.log.entries = state.entries.slice();
     state.log.snapshots = state.snapshots;
     state.log.irregularities = state.irregularities;
+    state.log.gameStates = state.gameStates || Object.create(null);
     state.log.savedAt = Date.now();
     FeedLog.save(state.date, state.log);
   }
@@ -189,6 +201,7 @@
       : [];
     state.snapshots = log.snapshots || Object.create(null);
     state.irregularities = log.irregularities || Object.create(null);
+    state.gameStates = log.gameStates || Object.create(null);
     /* Older builds saved this routine missing-baseline note as an irregularity.
      * Drop that historical noise from the visible log; no score is inferred. */
     Object.keys(state.irregularities).forEach(function (gamePk) {
@@ -213,6 +226,25 @@
       (d.games || []).forEach(function (g) { out.push(g); });
     });
     return out;
+  }
+
+  /* Official game state of the payload that produced these entries. Captured
+   * for every game on every scan, including a replay of an earlier moment, and
+   * keyed by the official event instant it accompanies. */
+  function captureGameState(game, feed, scanAt) {
+    var Official = global.Official;
+    if (!Official || typeof Official.snapshot !== 'function') return null;
+    if (!state.gameStates) state.gameStates = Object.create(null);
+    var snap = Official.snapshot(feed);
+    if (!snap) return null;
+    snap.gamePk = game.gamePk;
+    snap.scanAt = scanAt || Date.now();
+    snap.status = snap.status || {};
+    if (!snap.status.abstractGameState) {
+      snap.status.abstractGameState = (game.status && game.status.abstractGameState) || '';
+    }
+    state.gameStates[game.gamePk] = snap;
+    return snap;
   }
 
   function teamsOf(game) {
@@ -256,9 +288,14 @@
   function fetchGame(game) {
     var prevCount = state.absFetchedRevCount[game.gamePk];
     var status = (game.status && game.status.abstractGameState) || '';
-    var pbpPromise = MLB.playByPlay(game.gamePk, { fields: PLAYBYPLAY_FIELDS, retries: 0 });
+    /* Conditional GET: if StatsAPI exposed validators we last saw, the request
+     * is revalidated and an unchanged game costs a 304 with no body. Fails open
+     * to a plain GET when the host publishes no validators. */
+    var pbpPromise = MLB.playByPlay(game.gamePk, { fields: PLAYBYPLAY_FIELDS, retries: 0, conditional: true });
+    /* The ABS counters only live in the full live feed, so that extra request is
+     * made once per game and then again only for a live game. */
     var countersPromise = (prevCount === undefined || status === 'Live')
-      ? MLB.gameFeed(game.gamePk, { fields: COUNTERS_FIELDS, retries: 0 }).catch(function () { return null; })
+      ? MLB.gameFeed(game.gamePk, { fields: COUNTERS_FIELDS, retries: 0, conditional: true }).catch(function () { return null; })
       : Promise.resolve(null);
     return Promise.all([pbpPromise, countersPromise])
       .then(function (parts) {
@@ -267,6 +304,102 @@
       .catch(function (err) {
         return { game: game, payload: null, countersPayload: null, error: err };
       });
+  }
+
+  /* ------------------------------------------------- official scoring log bridge
+   * Mirrors official-scorer pending rulings and scoring changes into the
+   * separate scoring log (assets/js/scoring-log.js). One-way and wrapped in a
+   * try/catch: the alert feed never reads this log back, so a scoring-log
+   * failure (quota, corrupt storage, blocked endpoint) cannot affect alerts.
+   * ------------------------------------------------------------------------- */
+  function mirrorScoringRows(pendingRows, changeRows, teams, gameState, zone) {
+    var Log = global.ScoringLog;
+    if (!Log) return;
+    var rows = [];
+    pendingRows.forEach(function (row) {
+      rows.push({
+        id: row.id,
+        category: 'os_pending',
+        gamePk: row.gamePk,
+        matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
+        inningLabel: row.inningLabel,
+        atBatIndex: row.atBatIndex,
+        batter: row.batter,
+        pitcher: row.pitcher,
+        eventTimeIso: row.eventTimeIso || null,
+        venueTimeZone: zone || '',
+        observedAt: new Date().toISOString(),
+        initialCall: row.description || '',
+        currentCall: row.description || '',
+        pendingWording: row.description || '',
+        officialWording: 'Official Scorer Ruling Pending',
+        beforeState: {
+          description: row.description || '',
+          eventType: row.eventType || '',
+          outs: row.eventState ? row.eventState.outs : null,
+          score: row.score || null
+        },
+        afterState: null,
+        gameState: gameState || null,
+        sourceUrl: 'https://statsapi.mlb.com/api/v1/game/' + row.gamePk + '/playByPlay',
+        sourceNote: 'eventType ' + (row.eventType || '') + ' — GET /api/v1/eventTypes "Official Scorer Ruling Pending"'
+      });
+    });
+    /* A scoring change that ends a previously pending ruling must merge into
+     * that pending row (so its original pending wording and a wasPendingRuling
+     * marker survive). The pending row's id is looked up in the isolated log —
+     * read-only, the feed never takes data back from it. */
+    var priorPending = Object.create(null);
+    try {
+      var existingLog = Log.readLocal(state.date);
+      (existingLog && existingLog.rows || []).forEach(function (row) {
+        if (row.category !== 'os_pending') return;
+        priorPending[row.gamePk + ':' + row.atBatIndex] = row;
+      });
+    } catch (e) { /* isolated log unreadable: fall back to a fresh row id */ }
+
+    changeRows.forEach(function (change) {
+      var prior = priorPending[change.gamePk + ':' + change.atBatIndex];
+      rows.push({
+        id: prior ? prior.id : change.id,
+        category: 'scoring_change',
+        gamePk: change.gamePk,
+        matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
+        inningLabel: change.inningLabel,
+        atBatIndex: change.atBatIndex,
+        batter: change.batter,
+        pitcher: '',
+        eventTimeIso: change.eventTimeIso || null,
+        venueTimeZone: zone || '',
+        observedAt: new Date().toISOString(),
+        initialCall: (change.from && change.from.description) || '',
+        currentCall: (change.to && change.to.description) || '',
+        officialWording: change.officialWording || '',
+        wasPendingRuling: !!prior,
+        pendingWording: prior ? prior.pendingWording || (prior.beforeState && prior.beforeState.description) || '' : '',
+        beforeState: {
+          description: (change.from && change.from.description) || '',
+          eventType: (change.from && change.from.eventType) || '',
+          outs: (change.from && change.from.outs !== undefined) ? change.from.outs : null,
+          score: (change.from && change.from.awayScore !== null && change.from.awayScore !== undefined)
+            ? { away: change.from.awayScore, home: change.from.homeScore } : null
+        },
+        afterState: {
+          description: (change.to && change.to.description) || '',
+          eventType: (change.to && change.to.eventType) || '',
+          outs: (change.to && change.to.outs !== undefined) ? change.to.outs : null,
+          score: change.scoreAfter || null
+        },
+        gameState: gameState || null,
+        sourceUrl: 'https://statsapi.mlb.com/api/v1/game/' + change.gamePk + '/playByPlay'
+      });
+    });
+    if (!rows.length) return;
+    try {
+      Log.record(state.date, rows);
+    } catch (e) {
+      global.console && global.console.warn && console.warn('[scoring-log] mirror failed (alert feed unaffected)', e);
+    }
   }
 
   function runLimited(items, limit, worker) {
@@ -302,6 +435,9 @@
     var game = result.game;
     var plays = Reviews.playsOf(result.payload);
     var teams = teamsOf(game);
+    var gameState = captureGameState(game, result.payload);
+    var zone = (global.Official && global.Official.zoneFor) ? global.Official.zoneFor(result.payload) : '';
+    if (zone) teams.timeZone = zone;
     var meta = { gamePk: game.gamePk, teams: teams, feed: result.payload };
 
     /* ---- reviews */
@@ -343,6 +479,11 @@
         eventTime: review.eventTime || null,
         eventTimeLabel: review.eventTimeLabel || '',
         scoreTracker: scoreTracker,
+        /* Official instant of the reviewed event and the official state we
+         * captured with it (score/outs/count/pitcher/batter). */
+        eventTimeIso: review.eventTimeIso || null,
+        gameState: gameState,
+        gameStateAtEvent: review.eventState || null,
         firstSeenLabel: MLB.formatGameTime(game.gameDate),
       };
 
@@ -370,6 +511,25 @@
 
     /* ---- official-scorer pending rulings */
     var pending = Reviews.pendingRulings(plays, meta);
+    var mirroredChanges = [];
+
+    /* Pending → ruled: a tracked pending entry whose at-bat is complete and no
+     * longer flagged pending has been decided. The row is kept (history, not
+     * deletion) and labelled with the official wording now published. */
+    var pendingIds = Object.create(null);
+    pending.forEach(function (row) { pendingIds[row.atBatIndex] = true; });
+    plays.forEach(function (play) {
+      var about = (play && play.about) || {};
+      if (about.isComplete !== true || pendingIds[about.atBatIndex]) return;
+      var id = game.gamePk + ':' + about.atBatIndex + ':pending';
+      var entry = state.entries.find(function (e) { return e.id === id; });
+      if (!entry || entry.pendingResolved) return;
+      entry.pendingResolved = true;
+      entry.pendingResolvedAt = new Date().toISOString();
+      entry.resolvedWording = (play.result && play.result.description) || '';
+      if (entry.review) entry.review.outcome = 'Ruled';
+      reindexEntry(entry);
+    });
     pending.forEach(function (row) {
       var isNewPending = upsertEntry({
         id: row.id,
@@ -380,6 +540,9 @@
         pending: row,
         eventTime: row.eventTime || null,
         eventTimeLabel: row.eventTimeLabel || '',
+        eventTimeIso: row.eventTimeIso || null,
+        gameState: gameState,
+        gameStateAtEvent: row.eventState || null,
         review: {
           typeLabel: 'Official Scorer Ruling Pending',
           reason: row.eventType === 'os_ruling_pending_primary' ? 'Primary event ruling pending' : 'Prior event ruling pending',
@@ -404,6 +567,12 @@
     state.snapshots[game.gamePk] = snapshot;
 
     diff.changes.forEach(function (change) {
+      change.id = game.gamePk + ':' + change.atBatIndex + ':scoring-change';
+      change.gamePk = game.gamePk;
+      change.officialWording = change.from && change.from.eventType
+        ? (change.from.eventType.replace(/_/g, ' ') + ' → ' + String(change.to && change.to.eventType || '').replace(/_/g, ' '))
+        : '';
+      mirroredChanges.push(change);
       var isNewChange = upsertEntry({
         id: game.gamePk + ':' + change.atBatIndex + ':scoring-change',
         kind: 'scoring_change',
@@ -413,6 +582,12 @@
         change: change,
         eventTime: change.eventTime || null,
         eventTimeLabel: change.eventTimeLabel || '',
+        /* The change itself has no advertised instant; the official instant of
+         * the play it reclassifies is published, so that is what is shown —
+         * labelled as the play's time, never as the ruling's time. */
+        eventTimeIso: change.eventTimeIso || null,
+        gameState: gameState,
+        gameStateAtEvent: { scoreBefore: change.from, scoreAfter: change.to },
         review: {
           typeLabel: 'Official Scoring Change',
           reason: '',
@@ -467,6 +642,9 @@
       awayAbbr: UI.abbr(teams.away),
       homeAbbr: UI.abbr(teams.home),
     };
+
+    /* Separate official-scoring log (never read back into the alert feed). */
+    mirrorScoringRows(pending, mirroredChanges, teams, gameState, zone);
   }
 
   function scan() {
@@ -529,7 +707,27 @@
     MLB.slateStatus(sweepDate).then(function (payload) {
       if (sweepSeq !== state.dateSeq || sweepDate !== state.date) return;
       var games = flattenGames(payload);
+      var countersChanged = false;
       games.forEach(function (g) {
+        /* Official manager-challenge counters arrive in the same slate payload,
+         * so they stay fresh at no extra request. */
+        if (g.review) {
+          var cached = state.counterCache[g.gamePk];
+          var next = Reviews.managerCounters(g.review);
+          if (next) {
+            var before = cached && cached.manager ? JSON.stringify(cached.manager) : '';
+            if (JSON.stringify(next) !== before) {
+              var hydratedTeams = (state.games.find(function (x) { return x.gamePk === g.gamePk; }) || {}).teams;
+              state.counterCache[g.gamePk] = {
+                manager: next,
+                abs: cached ? cached.abs : null,
+                awayAbbr: cached ? cached.awayAbbr : (hydratedTeams ? UI.abbr(hydratedTeams.away) : ''),
+                homeAbbr: cached ? cached.homeAbbr : (hydratedTeams ? UI.abbr(hydratedTeams.home) : ''),
+              };
+              countersChanged = true;
+            }
+          }
+        }
         var review = Reviews.statusReview(g.status);
         var prev = state.statusByPk[g.gamePk];
         var nextKey = review ? review.code + '|' + review.reason : '';
@@ -550,6 +748,7 @@
           }
         }
       });
+      if (countersChanged) renderIfChanged();
     }).catch(function () { /* the scan owns error reporting */ });
   }
 
@@ -557,52 +756,118 @@
 
   var audioCtx = null;
 
+  /* ------------------------------------------------------------- raindrop cue
+   * A short (~2.6 s) rain-shower texture: soft water-drop sine plinks with a
+   * gentle downward pitch bend, a low-pass "shhh" rain bed underneath and a
+   * slow decay. Deliberately quiet and consonant — it is meant to be heard all
+   * day, not to startle. Pure Web Audio, no asset download, so it works on a
+   * static GitHub Pages host and can be auditioned at any time via the
+   * "Test sound" button (toggle-independent, so it also verifies the system).
+   * ------------------------------------------------------------------------- */
+  var CUE_MS = 2600;
+  var CUE_COOLDOWN_MS = 800;
+
+  function ensureAudio() {
+    var Ctx = global.AudioContext || global.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playRaindrop() {
+    var ctx = ensureAudio();
+    if (!ctx) return false;
+    var t0 = ctx.currentTime;
+
+    var master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.gain.exponentialRampToValueAtTime(0.16, t0 + 0.06);
+    master.gain.exponentialRampToValueAtTime(0.0001, t0 + CUE_MS / 1000);
+    master.connect(ctx.destination);
+
+    /* rain bed: filtered noise, very low in the mix */
+    try {
+      var frames = Math.floor(ctx.sampleRate * (CUE_MS / 1000));
+      var buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+      var data = buffer.getChannelData(0);
+      for (var i = 0; i < frames; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+      }
+      var noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      var lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1400;
+      var noiseGain = ctx.createGain();
+      noiseGain.gain.value = 0.06;
+      noise.connect(lp);
+      lp.connect(noiseGain);
+      noiseGain.connect(master);
+      noise.start(t0);
+    } catch (e) { /* noise is optional texture */ }
+
+    /* water drops: two voices per plink (fundamental + soft fifth) */
+    function plink(at, freq, dur, level) {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, at);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.82, at + dur);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(level, at + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(at);
+      osc.stop(at + dur + 0.02);
+
+      var harm = ctx.createOscillator();
+      var harmGain = ctx.createGain();
+      harm.type = 'sine';
+      harm.frequency.setValueAtTime(freq * 1.5, at);
+      harmGain.gain.setValueAtTime(0.0001, at);
+      harmGain.gain.exponentialRampToValueAtTime(level * 0.25, at + 0.02);
+      harmGain.gain.exponentialRampToValueAtTime(0.0001, at + dur * 0.8);
+      harm.connect(harmGain);
+      harmGain.connect(master);
+      harm.start(at);
+      harm.stop(at + dur);
+    }
+
+    plink(t0 + 0.02, 1046.5, 0.42, 0.30);
+    plink(t0 + 0.30, 880.0, 0.36, 0.24);
+    plink(t0 + 0.62, 1318.5, 0.30, 0.18);
+    plink(t0 + 1.10, 784.0, 0.55, 0.16);
+    plink(t0 + 1.45, 1174.7, 0.40, 0.12);
+    return true;
+  }
+
+  /* Alert for a new tracked event. Honours the on/off toggle, so the toggle
+   * genuinely silences alerts; the cooldown stops a burst of simultaneous
+   * events from turning into a machine-gun of chimes. */
   function chime(reason) {
     if (!state.soundOn) return;
     var now = Date.now();
     if (now - state.lastChimeAt < SOUND_COOLDOWN_MS) return;
     state.lastChimeAt = now;
-    try {
-      var Ctx = global.AudioContext || global.webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
-      var t0 = audioCtx.currentTime;
-      var master = audioCtx.createGain();
-      master.gain.value = 0.0001;
-      master.connect(audioCtx.destination);
-      master.gain.exponentialRampToValueAtTime(0.22, t0 + 0.05);
-      master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+    playRaindrop();
+    state.lastChimeReason = reason || '';
+  }
 
-      var echo = audioCtx.createDelay(0.5);
-      echo.delayTime.value = 0.22;
-      var echoGain = audioCtx.createGain();
-      echoGain.gain.value = 0.28;
-      master.connect(echo);
-      echo.connect(echoGain);
-      echoGain.connect(audioCtx.destination);
-
-      function drop(at, freq, dur) {
-        var osc = audioCtx.createOscillator();
-        var gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, at);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.9, at + dur);
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.6, at + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        osc.connect(gain);
-        gain.connect(master);
-        osc.start(at);
-        osc.stop(at + dur + 0.05);
-      }
-
-      drop(t0 + 0.0, 1180, 0.18);
-      drop(t0 + 0.16, 880, 0.22);
-      drop(t0 + 0.34, 1320, 0.3);
-      drop(t0 + 0.52, 660, 0.7);
-      drop(t0 + 0.58, 990, 0.7);
-    } catch (e) { /* audio is a nicety, never a failure path */ }
+  /* Manual test: plays even when the toggle is off, so the user can confirm
+   * the browser can actually make sound, then reports the result in the
+   * status line. */
+  function testSound() {
+    var played = playRaindrop();
+    state.lastCueAt = Date.now();
+    if (!played) {
+      statusLine('This browser does not expose the Web Audio API — the alert sound cannot play here.', true);
+      return false;
+    }
+    statusLine('🔊 Raindrop alert sound played (' + (CUE_MS / 1000).toFixed(1) + ' s). ' +
+      (state.soundOn ? 'Alerts are ON.' : 'Alerts are OFF — turn them on to hear new events.'));
+    return true;
   }
 
   function notifyRunAtRisk(review, teams) {
@@ -773,16 +1038,35 @@
     return '<dt>' + UI.esc(label) + '</dt><dd>' + UI.esc(score.away) + '–' + UI.esc(score.home) + '</dd>';
   }
 
-  function eventTimeHtml(entry) {
-    var milliseconds = eventTimeMs(entry);
-    if (milliseconds === null) return '<time class="event-time unavailable">Event time unavailable</time>';
-    var iso = new Date(milliseconds).toISOString();
-    var local = new Date(milliseconds).toLocaleTimeString([], {
-      hour: 'numeric', minute: '2-digit', second: '2-digit',
-    });
-    var label = entry && entry.eventTimeLabel ? entry.eventTimeLabel : 'Event';
-    return '<time class="event-time" datetime="' + UI.esc(iso) + '" title="Official MLB timestamp: ' +
-      UI.esc(iso) + '">' + UI.esc(label) + ' · ' + UI.esc(local) + '</time>';
+  /* Official instant of the tracked event, never the moment we noticed it.
+   * The observation time is kept as a separate, clearly labelled field so the
+   * two can never be confused while reading the feed.
+   *
+   * `eventTimeIso` is the normalised instant produced by Official.eventTime();
+   * `eventTime` is the raw payload string carried through by session
+   * arena-15109517. Either is an official MLB timestamp; the poll clock is not. */
+  function entryEventTime(entry) {
+    var iso = (entry && (entry.eventTimeIso || entry.eventTime ||
+      (entry.review && (entry.review.eventTimeIso || entry.review.eventTime)))) || null;
+    if (!iso) return null;
+    var ms = Date.parse(iso);
+    return isFinite(ms) ? { iso: new Date(ms).toISOString(), ms: ms } : null;
+  }
+
+  function eventTimeCell(entry) {
+    var at = entryEventTime(entry);
+    var zone = (entry && entry.teams && entry.teams.timeZone) || '';
+    var observed = new Date(entry.lastSeen || Date.now()).toLocaleTimeString();
+    if (!at) {
+      return '<time class="event-time is-missing" title="The official payload carries no timestamp for this event">' +
+        'Event time not published · observed ' + UI.esc(observed) + '</time>';
+    }
+    var text = (global.Official && global.Official.clockText)
+      ? global.Official.clockText(at.iso, zone)
+      : new Date(at.iso).toISOString();
+    return '<time class="event-time" datetime="' + UI.esc(at.iso) + '" title="Official MLB event time (UTC' +
+      (zone ? ' and ' + UI.esc(zone) + ' local' : '') + '), not the time this page retrieved it">' +
+      'Event ' + UI.esc(text) + ' · observed ' + UI.esc(observed) + '</time>';
   }
 
   function renderRow(entry) {
@@ -796,22 +1080,30 @@
 
     var chips = [];
     chips.push(UI.chip(r.typeLabel || 'Review', r.isABS ? 'chip-abs' : 'chip-review'));
-    if (r.reason) chips.push(UI.chip(r.reason, 'chip-review'));
+    /* Official registry sentence ("Manager challenge: Force play") instead of a
+     * raw payload dump ("reviewType MC · inProgress false · …"). */
+    if (r.officialWording) chips.push(UI.chip(r.officialWording, 'chip-review'));
+    else if (r.reason) chips.push(UI.chip(r.reason, 'chip-review'));
     if (r.isBoundary) chips.push(UI.chip('Boundary call', 'chip-warn'));
     if (r.inProgress) chips.push(UI.chip('Under review', 'chip-warn'));
     else if (r.outcome) chips.push(UI.chip(r.outcome, r.outcome === 'Overturned' ? 'chip-ok' : ''));
     if (r.runsAtRiskCount) chips.push(UI.chip('⚠️ ' + r.runsAtRiskCount + ' run(s) at risk', 'chip-danger'));
 
+    /* Score tracker: values only. A pre-ruling score that was never observed is
+     * left blank (a plain em dash) — the reason is a provenance note that lives
+     * on flagged.html, not tracker text repeated on every row. */
     var trackerHtml = '';
     if (entry.kind === 'review' && (tracker.before || tracker.possible || tracker.actual)) {
       trackerHtml = '<dl class="score-track">' +
-        (tracker.before ? scoreLine('Before review', tracker.before) : '') +
+        (tracker.before ? scoreLine('Before review', tracker.before) : '<dt>Before review</dt><dd>—</dd>') +
         (tracker.possible ? scoreLine('Possible after (conditional)', tracker.possible)
           : (r.isBoundary && !(r.runsAtRiskCount > 0)
             /* README: "A boundary review with no currently credited run says
              * 'score impact pending' and does not invent an alternate score." */
             ? '<dt>Possible after (conditional)</dt><dd>score impact pending</dd>'
-            : '')) +
+            : (r.runsAtRiskCount > 0
+              ? '<dt>Possible after (conditional)</dt><dd>—</dd>'
+              : ''))) +
         scoreLine('Actual after (official)', tracker.actual) +
         '</dl>';
     }
@@ -855,7 +1147,13 @@
 
     var pendingHtml = '';
     if (entry.kind === 'pending' && entry.pending) {
-      pendingHtml = '<div class="feed-sub">' + UI.esc(entry.pending.description || '') + '</div>';
+      pendingHtml = '<div class="feed-sub">' + UI.esc(entry.pending.description || '') + '</div>' +
+        '<div class="feed-irregular">Source: ' + UI.esc(entry.pending.source || '') + '</div>' +
+        (entry.pendingResolved
+          ? '<div class="feed-sub"><b>Ruled</b> — official wording now published: ' +
+            (entry.resolvedWording ? UI.esc(entry.resolvedWording) : '<span class="scoring-missing" ' +
+              'title="The payload has not published new wording yet">not published</span>') + '</div>'
+          : '');
     }
 
     /* Irregularity notes that name this entry's id belong on this row only —
@@ -875,7 +1173,7 @@
           '<span>' + UI.esc(r.inningLabel || '') + '</span>' +
           (r.challengerSide && r.challengerSide !== 'unknown' && r.challenger
             ? '<span>Challenged by ' + UI.esc(r.challenger) + (r.challengerRole ? ' (' + UI.esc(r.challengerRole) + ')' : '') + '</span>' : '') +
-          eventTimeHtml(entry) +
+          eventTimeCell(entry) +
           '<a href="https://statsapi.mlb.com/api/v1/game/' + encodeURIComponent(entry.gamePk) + '/playByPlay" target="_blank" rel="noopener" title="Official MLB StatsAPI play-by-play source">MLB API ↗</a>' +
         '</div>' +
         '<div class="feed-title">' + UI.esc((r.batter && r.batter.name) || '') +
@@ -1007,6 +1305,8 @@
       statusLine(state.games.length + ' game(s) on ' + MLB.formatDateLabel(state.date) +
         ' · ' + live + ' live · ' + state.entries.length + ' tracked entr' + (state.entries.length === 1 ? 'y' : 'ies') +
         ' · scanned ' + new Date(state.lastScanAt || Date.now()).toLocaleTimeString() +
+        ' · ' + (MLB.state.requests || 0) + ' request(s)' +
+        (MLB.state.notModified ? ', ' + MLB.state.notModified + ' unchanged (304)' : '') +
         (FeedLog.state.available ? ' · shared log connected' : ' · local log only'));
     }
   }
@@ -1025,6 +1325,7 @@
     state.entries = [];
     state.snapshots = Object.create(null);
     state.irregularities = Object.create(null);
+    state.gameStates = Object.create(null);
     state.finalSeen = Object.create(null);
     state.nextDue = Object.create(null);
     state.statusByPk = Object.create(null);
@@ -1056,7 +1357,12 @@
       btn.textContent = state.soundOn ? '🔊 Sound On' : '🔇 Sound Off';
       btn.classList.toggle('btn-on', state.soundOn);
     }
-    if (state.soundOn) chime('preview');
+    /* Audition the cue when switching on, so the user knows what an alert
+     * sounds like without waiting for a real event. */
+    if (state.soundOn) playRaindrop();
+    statusLine(state.soundOn
+      ? '🔊 Alert sound on — the raindrop cue plays for new challenges, reviews, boundary calls, official-scorer pending rulings, scoring changes and runs-at-risk.'
+      : '🔇 Alert sound off. Use “Test sound” at any time to check the browser can play it.');
   }
 
   function toggleNotify() {
@@ -1098,6 +1404,8 @@
       notifyBtn.classList.toggle('btn-on', state.notifyOn);
       notifyBtn.addEventListener('click', toggleNotify);
     }
+    var testBtn = $('sound-test-btn');
+    if (testBtn) testBtn.addEventListener('click', testSound);
     var refreshBtn = $('refresh-btn');
     if (refreshBtn) refreshBtn.addEventListener('click', function () { scan(); });
 
@@ -1144,6 +1452,7 @@
     setDate: setDate,
     setFilter: setFilter,
     toggleSound: toggleSound,
+    testSound: testSound,
     toggleNotify: toggleNotify,
     scan: scan,
     state: state,
