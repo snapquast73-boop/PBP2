@@ -33,7 +33,7 @@ fixtures copied verbatim from official StatsAPI responses (2026-11-20); smoke su
 | `E7` Official Scoring Log | [`scoring.html`](../scoring.html) renders pending rulings + scoring changes with an official source link per row; own `mlbp.scoringlog.*` namespace, survives refresh, separate from the alert system (session 90f895b4's integrated log + `server.mjs` endpoint kept) | smoke `R8`, `R8b`, `R8c`, `R8d`; isolation (no `mlbp.feedlog.*`/`mlbp.pref.*` keys written by the scoring page) |
 | `E8` Site organization | Dashboard landing ([`index.html`](../index.html)) + category pages ([`findings.html`](../findings.html), [`reviews.html`](../reviews.html), [`scoring.html`](../scoring.html), [`flagged.html`](../flagged.html)); nav buttons (Scoring Log, Findings, Flagged) on the top bars | `tests/link-check` 58 refs, `tests/contract-check`, `tools/restoration-check` (all pages + static assets) |
 | `E9` Verification | This document + [`flagged.html`](../flagged.html) **§20** (`E19-1…E19-5`; §19 is session 4f4caef0's) | every row carries an `https://` source or is explicitly marked unverified |
-| `E10` Tests | `npm test` → **91 passed, 0 failed**; `node tests/run-all.mjs` → syntax / link / contract / jsdom-render / props-provenance all PASS; `node tools/restoration-check.mjs` → ALL CHECKS PASSED | 2026-12-09, this branch |
+| `E10` Tests | `npm test` → **93 passed, 0 failed**; `node tests/run-all.mjs` → syntax / link / contract / jsdom-render / props-provenance all PASS; `node tools/restoration-check.mjs` → ALL CHECKS PASSED | 2026-12-09, this branch |
 | `E11` Integration | PR → `main`, merged, Pages confirmed, recorded in `COORDINATION.md` | see board |
 
 ## Merge with session `arena-90f895b4` (both sides kept)
