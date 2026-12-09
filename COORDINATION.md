@@ -120,7 +120,17 @@ transport follow-up), carried `PBP2-001`…`013` and the parallel session's
 **Deviations:** F-001 branch-policy deviation as stated in the claim (all work on
 `arena/197a4d4a-pbp2`).
 
-**Integration:** PR + merge + GitHub Pages confirmation recorded below after landing.
+**Integration (AU-11):** [PR #25](https://github.com/snapquast73-boop/PBP2/pull/25)
+**MERGED** into `main` (`e741918`, 2026-12-09T01:34:08Z), merge commit containing this
+session's AU work on top of the absorbed parallel sessions. CI on `e741918`:
+`Site checks` **success**, `pages build and deployment` **success**,
+`Published Pages delivery` **success** (byte-identical delivery). GitHub Pages
+`status: built` → https://snapquast73-boop.github.io/PBP2/ serving the merged site
+(scoring log at `/PBP2/scoring.html`, findings hub at `/PBP2/findings.html`).
+Flagged items (`PBP2-014`, `PBP2-018`, carried `PBP2-001`…`017`) published on
+`flagged.html`, none blocked the merge. Post-merge record committed via a
+COORDINATION-only follow-up PR (branch-policy deviation F-001: work stays on
+`arena/197a4d4a-pbp2` per Arena).
 
 ---
 
