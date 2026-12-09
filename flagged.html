@@ -1689,6 +1689,14 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
           <td class="status-flag">Latency numbers must be measured during a live game — not measured here</td>
         </tr>
         <tr>
+          <td>F1-10</td>
+          <td class="wrap">Row order: a review is now timed by the reviewed event itself</td>
+          <td class="wrap">Official <code>playByPlay</code> publishes a time on each <code>playEvents[]</code> item and on the surrounding play block (<code>about.startTime</code>/<code>endTime</code>). A review attached to a pitch belongs to that pitch; a review attached to the whole play belongs to when that play started. The earlier build ordered play-level reviews by the play's <em>end</em> time, which can be after a later event in the same half-inning — a mid-inning challenge could therefore sort below plays that happened after it, the “rows jump around” symptom. A PA-ending ABS challenge is likewise timed by the reviewed pitch, not by the start of the plate appearance.</td>
+          <td class="wrap">Fixed and covered by tests: newest-event-first <strong>across a long plate appearance</strong> (a 22:05 pitch challenge now correctly sits above a 21:50 play that did not end until 22:12), PA-ending ABS timed by its reviewed pitch, and stability across repeated polls. Also fixed: one review published on both the pitch and the play block used to appear twice and chime twice — now one row, one sound; genuinely different codes in the same at-bat are still kept.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay" target="_blank" rel="noopener">StatsAPI game 823088 playByPlay (playEvents[].startTime, about.startTime/endTime)</a></td>
+          <td class="status-ok">Fixed — verified against the official payload shape</td>
+        </tr>
+        <tr>
           <td>F1-5b</td>
           <td class="wrap">Why polling faster than 250 ms would not make alerts faster</td>
           <td class="wrap">The StatsAPI serves its responses with <code>Cache-Control: max-age=10</code> on the live feed and <code>max-age=20</code> on the schedule (reported by <a href="https://sportsapis.dev/mlb-stats-api" target="_blank" rel="noopener">sportsapis.dev's live test, November 2026</a>, and consistent with the <code>schema.org/CacheControlType</code> headers this site's own requests receive). No rate limit is published, and MLB's notice permits “individual, non-commercial, non-bulk use”.</td>
