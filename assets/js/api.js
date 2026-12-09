@@ -248,6 +248,29 @@
       });
   }
 
+  /* Lean *official game state* projection: status + review/ABS counters + the
+   * whole linescore (inning, count, outs, score, bases, batter, pitcher).
+   *
+   * Projection shape verified 2026-12-09 against
+   * https://statsapi.mlb.com/api/v1.1/game/824960/feed/live?fields=gameData,...
+   * which returned gameData.status/review/absChallenges plus
+   * liveData.linescore{currentInning,inningState,balls,strikes,outs,
+   * teams.home/away.runs, offense{batter,first}, defense{pitcher}}.
+   * No play-by-play is requested, so this is the small, fast poll that the
+   * Replay Feed uses to timestamp the official state to the second. */
+  var LIVE_STATE_FIELDS = 'gameData,status,abstractGameState,detailedState,statusCode,reason,' +
+    'review,absChallenges,hasChallenges,away,home,used,remaining,usedSuccessful,usedFailed,' +
+    'liveData,linescore,currentInning,currentInningOrdinal,inningState,inningHalf,isTopInning,' +
+    'balls,strikes,outs,teams,runs,hits,errors,offense,defense,batter,pitcher,first,second,third,id,fullName';
+
+  function liveState(gamePk, opts) {
+    opts = opts || {};
+    return getJSON(API_ROOT + '/v1.1/game/' + gamePk + '/feed/live?fields=' +
+      encodeURIComponent(LIVE_STATE_FIELDS), {
+      signal: opts.signal, retries: 0,
+    });
+  }
+
   /* Lean per-game status projection for the game page's 125ms watcher (~150 B). */
   function gameStatusLean(gamePk, opts) {
     opts = opts || {};
@@ -358,6 +381,35 @@
     return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
 
+  /* Official event clock. StatsAPI stamps every play and playEvent with
+   * `startTime` / `endTime` ISO-8601 values that carry milliseconds
+   * (verified 2026-12-09 on
+   * /api/v1/game/824960/playByPlay?fields=allPlays,about,startTime,endTime
+   * — e.g. "2026-08-29T01:41:14.756Z"), so the same fields are used for the
+   * feed's ordering and for the timestamp shown on each row.  Seconds are
+   * always printed; the milliseconds are dropped from the label only. */
+  function formatEventTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours();
+    var m = d.getMinutes();
+    var s = d.getSeconds();
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12 || 12;
+    return h12 + ':' + pad2(m) + ':' + pad2(s) + ' ' + ampm;
+  }
+
+  /* "12:34:56 PM · 2026-08-01" — used where the date has to be unambiguous
+   * (a feed row naming an event from a different calendar day, e.g. a game
+   * that started at 22:31 local time and finished after midnight). */
+  function formatEventStamp(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return formatEventTime(iso) + ' · ' + toISODate(d);
+  }
+
   function formatClock(ms) {
     var s = Math.max(0, Math.round(ms / 1000));
     if (s < 60) return s + 's';
@@ -401,6 +453,8 @@
     slateStatus: slateStatus,
     gameFeed: gameFeed,
     gameStatusLean: gameStatusLean,
+    liveState: liveState,
+    LIVE_STATE_FIELDS: LIVE_STATE_FIELDS,
     playByPlay: playByPlay,
     boxscore: boxscore,
     linescore: linescore,
@@ -415,6 +469,8 @@
     isValidISODate: isValidISODate,
     formatDateLabel: formatDateLabel,
     formatGameTime: formatGameTime,
+    formatEventTime: formatEventTime,
+    formatEventStamp: formatEventStamp,
     formatClock: formatClock,
     avg3: avg3,
     pct: pct,

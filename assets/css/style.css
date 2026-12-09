@@ -1019,6 +1019,86 @@ table.driver-table td.src-cell a:hover { color: var(--accent); }
   color: var(--muted);
 }
 
+/* ------------------------------------------------ event clock + state track */
+/* The row timestamp is the official event clock.  A row whose event has no
+ * published clock yet says so instead of borrowing the fetch time. */
+.feed-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.feed-time-unknown { color: var(--dim); font-style: italic; }
+
+/* Official game state captured to the second, before/after each alert. */
+.state-track,
+.score-track {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.state-track dt,
+.score-track dt { color: var(--dim); font-weight: 600; }
+.state-track dd,
+.score-track dd { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.state-track { border-left: 2px solid var(--line); padding-left: 8px; }
+
+/* ------------------------------------------------------------- scoring page */
+.scoring-main { max-width: 1500px; margin: 0 auto; padding: 16px; }
+.scoring-intro {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--panel), var(--bg-2));
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.scoring-intro h1 { margin: 0 0 6px; font-size: 20px; }
+.scoring-intro p { margin: 6px 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.scoring-intro ul { margin: 8px 0; padding-left: 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.scoring-intro code { font-size: 12px; }
+.scoring-notes { border-top: 1px solid var(--line-soft); padding-top: 8px; }
+.table-note { margin: 0 0 8px; color: var(--dim); font-size: 12px; }
+.table-wrap { overflow-x: auto; }
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.data-table th {
+  color: var(--dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.data-table td.wrap { min-width: 220px; }
+.data-table tbody tr:hover { background: rgba(255, 255, 255, .02); }
+.data-table a { color: #8ab4f8; }
+.data-table code { font-size: 11.5px; color: var(--muted); }
+.unverified { color: #ffd8a8; font-style: italic; }
+.muted { color: var(--dim); }
+.pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid var(--line);
+}
+.pill-open { color: #ffd8a8; border-color: #7a5b23; }
+.pill-ok { color: #9ae6b4; border-color: #2f6b45; }
+.empty-note {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  text-align: center;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
 /* -------------------------------------------------------------- status line */
 .status-line {
   max-width: 1500px;

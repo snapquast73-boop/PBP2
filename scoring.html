@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Official Scoring Log — MLB Live PBP</title>
+  <meta name="description" content="Persistent, refresh-surviving log of official-scorer pending rulings and official scoring changes across every MLB game, read live from the public MLB StatsAPI and kept separate from the alert feed.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23fff' stroke='%23e03131' stroke-width='6'/%3E%3Cpath d='M50 4 A46 46 0 0 1 96 50 M50 96 A46 46 0 0 1 4 50 M4 50 A46 46 0 0 1 50 4 M96 50 A46 46 0 0 1 50 96' stroke='%23e03131' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://statsapi.mlb.com" crossorigin>
+  <link rel="dns-prefetch" href="https://statsapi.mlb.com">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="page-scoring">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-ball">⚾</span>
+      <span>MLB Live PBP</span>
+      <span class="brand-sub">official scoring log · separate from alerts</span>
+    </div>
+    <a class="btn btn-ghost" href="index.html">← Scoreboard</a>
+    <a class="btn btn-ghost" href="reviews.html">🚨 Replay Feed</a>
+    <div class="date-nav">
+      <button class="btn btn-ghost" onclick="ScoringLog.prevDay()" title="Previous day">←</button>
+      <input type="date" id="date-picker" onchange="ScoringLog.pickDate()" aria-label="Game date">
+      <button class="btn btn-ghost" onclick="ScoringLog.nextDay()" title="Next day">→</button>
+      <button class="btn" onclick="ScoringLog.today()">Today</button>
+    </div>
+    <div id="date-label" class="date-label"></div>
+    <div class="feed-controls">
+      <button id="refresh-btn" class="btn">Refresh</button>
+      <button id="export-btn" class="btn btn-ghost" title="Download this date's log as JSON">⬇ Export</button>
+      <span class="countdown" id="countdown" title="Seconds until the next log poll"></span>
+    </div>
+  </header>
+
+  <main class="scoring-main">
+    <section class="scoring-intro">
+      <h1>Official Scoring Log</h1>
+      <p>
+        Two things are recorded here, both read live from the official MLB StatsAPI and both kept
+        <strong>separate from the alert system</strong> so a scoring change can never disturb an alert:
+      </p>
+      <ul>
+        <li>
+          <strong>Official scoring pending</strong> — an at-bat MLB publishes with the event types
+          <code>os_ruling_pending_primary</code> / <code>os_ruling_pending_prior</code>
+          (“Official Scorer Ruling Pending”, <a href="https://statsapi.mlb.com/api/v1/eventTypes" target="_blank" rel="noopener">eventTypes registry</a>),
+          and the ruling once MLB publishes it.
+        </li>
+        <li>
+          <strong>Official scoring changes</strong> — a completed play whose official classification
+          (hit / error / out / outs) changes between two reads of the same game, i.e. the official scorer
+          re-deciding the play.
+        </li>
+      </ul>
+      <p class="scoring-notes">
+        Every record is stamped with the <strong>official event clock</strong> from the MLB payload
+        (<code>about.startTime</code> / <code>about.endTime</code>), not with the time this page fetched it,
+        and links the exact official request it was read from. Records are stored in this browser
+        (<code>localStorage</code>, newest 14 dates) and, when the repository's Node server is running, in
+        <code>data/scoring-log-&lt;date&gt;.json</code> as well — so a refresh, or a second browser on the same
+        machine, keeps the whole log. A value MLB does not publish is left blank and marked
+        <span class="unverified">— unverified</span>; it is never guessed or filled in.
+      </p>
+    </section>
+
+    <section id="log-stats" class="reviews-summary-bar"></section>
+
+    <section class="panel">
+      <h3>Official scoring pending</h3>
+      <p class="table-note">At-bats whose official scoring is still undecided. The ruling column stays blank until MLB publishes one.</p>
+      <div id="pending-table" class="table-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Official scoring changes</h3>
+      <p class="table-note">Plays the official scorer re-classified. Initial call and final ruling are quoted from the official play description.</p>
+      <div id="change-table" class="table-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Observation notes (audit trail)</h3>
+      <p class="table-note">Internal notes about payload edits, counter regressions and unobserved values. They are kept for audit and are deliberately not shown in the alert feed.</p>
+      <div id="audit-table" class="table-wrap"></div>
+    </section>
+
+    <div id="status-line" class="status-line"></div>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Unofficial fan project. Data via the public MLB StatsAPI
+      (<a href="https://statsapi.mlb.com" target="_blank" rel="noopener">statsapi.mlb.com</a>) —
+      pending rulings from the API's own <code>eventTypes</code> registry, scoring changes from diffing each
+      completed play's official <code>result.eventType</code> / <code>isOut</code> / <code>count.outs</code>
+      between reads. Scoring changes are also reported by MLB at
+      <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">mlb.com/official-information/scoring-changes</a>.
+      Not affiliated with MLB or MLB Advanced Media.
+      <a href="flagged.html">⚑ Flagged for Review</a>
+    </p>
+  </footer>
+
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/reviews.js"></script>
+  <script src="assets/js/scoring-log.js"></script>
+</body>
+</html>

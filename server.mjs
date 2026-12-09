@@ -60,13 +60,20 @@ function sendError(res, statusCode, message) {
   sendJSON(res, statusCode, { error: message });
 }
 
-function getLogFilePath(dateStr) {
+function getLogFilePath(dateStr, kind) {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
-  return path.join(DATA_DIR, `feed-log-${dateStr}.json`);
+  const prefix = kind === 'scoring' ? 'scoring-log' : 'feed-log';
+  return path.join(DATA_DIR, `${prefix}-${dateStr}.json`);
 }
 
-function readLogFromDisk(dateStr) {
-  const filePath = getLogFilePath(dateStr);
+/* The separate official-scoring log (scoring.html → assets/js/scoring-log.js)
+ * shares the merge/validation code but lives in its own file so a feed write
+ * can never overwrite it and vice versa:
+ *   data/feed-log-<date>.json     (Replay Feed alerts)
+ *   data/scoring-log-<date>.json  (pending rulings + scoring changes + audit)
+ * `kind` is only used to choose the file name and the route. */
+function readLogFromDisk(dateStr, kind) {
+  const filePath = getLogFilePath(dateStr, kind);
   if (!filePath || !fs.existsSync(filePath)) return null;
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
@@ -94,6 +101,8 @@ function mergeFeedLogPayloads(existing, incoming, dateStr) {
       irregularities: (incoming.irregularities && typeof incoming.irregularities === 'object') ? incoming.irregularities : {},
       grace: (incoming.grace && typeof incoming.grace === 'object') ? incoming.grace : {},
       settled: Array.isArray(incoming.settled) ? incoming.settled : [],
+      gameState: (incoming.gameState && typeof incoming.gameState === 'object') ? incoming.gameState : {},
+      audit: (incoming.audit && typeof incoming.audit === 'object') ? incoming.audit : {},
     };
   }
 
@@ -172,6 +181,41 @@ function mergeFeedLogPayloads(existing, incoming, dateStr) {
   // Merge grace
   const mergedGrace = { ...(existing.grace || {}), ...(incoming.grace || {}) };
 
+  // Merge the second-level official state captures (deduplicated per observation
+  // stamp / event id) and the internal audit notes.
+  const mergedGameState = { ...(existing.gameState || {}) };
+  if (incoming.gameState && typeof incoming.gameState === 'object') {
+    Object.keys(incoming.gameState).forEach((pk) => {
+      const mine = mergedGameState[pk] || { observed: [], alerts: [] };
+      const theirs = incoming.gameState[pk] || {};
+      const seenT = new Set((mine.observed || []).map((o) => o && o.t).filter(Boolean));
+      const observed = (mine.observed || []).slice();
+      (theirs.observed || []).forEach((o) => {
+        if (o && o.t && !seenT.has(o.t)) { seenT.add(o.t); observed.push(o); }
+      });
+      observed.sort((a, b) => String((a && a.t) || '').localeCompare(String((b && b.t) || '')));
+      const seenId = new Set((mine.alerts || []).map((a) => a && a.eventId).filter(Boolean));
+      const alerts = (mine.alerts || []).slice();
+      (theirs.alerts || []).forEach((a) => {
+        if (a && a.eventId && !seenId.has(a.eventId)) { seenId.add(a.eventId); alerts.push(a); }
+      });
+      mergedGameState[pk] = { observed: observed.slice(-60), alerts: alerts.slice(-120) };
+    });
+  }
+
+  const mergedAudit = { ...(existing.audit || {}) };
+  if (incoming.audit && typeof incoming.audit === 'object') {
+    Object.keys(incoming.audit).forEach((pk) => {
+      const prevNotes = mergedAudit[pk] || [];
+      const newNotes = incoming.audit[pk] || [];
+      const combined = [...prevNotes];
+      newNotes.forEach((n) => {
+        if (typeof n === 'string' && !combined.includes(n)) combined.push(n);
+      });
+      mergedAudit[pk] = combined.slice(-120);
+    });
+  }
+
   // Merge settled
   const settledSet = new Set([
     ...(Array.isArray(existing.settled) ? existing.settled : []),
@@ -188,6 +232,8 @@ function mergeFeedLogPayloads(existing, incoming, dateStr) {
     irregularities: mergedIrregularities,
     grace: mergedGrace,
     settled: [...settledSet],
+    gameState: mergedGameState,
+    audit: mergedAudit,
   };
 }
 
@@ -231,11 +277,11 @@ function broadcastFeedLog(dateStr, payload) {
   return sent;
 }
 
-function writeLogToDisk(dateStr, payload) {
-  const filePath = getLogFilePath(dateStr);
+function writeLogToDisk(dateStr, payload, kind) {
+  const filePath = getLogFilePath(dateStr, kind);
   if (!filePath) return false;
   try {
-    const existing = readLogFromDisk(dateStr);
+    const existing = readLogFromDisk(dateStr, kind);
     const merged = mergeFeedLogPayloads(existing, payload, dateStr);
     const serialized = JSON.stringify(merged, null, 2);
     // Write atomically via temporary file
@@ -244,7 +290,7 @@ function writeLogToDisk(dateStr, payload) {
     fs.renameSync(tempPath, filePath);
 
     // Update index
-    const indexPath = path.join(DATA_DIR, 'feed-log-index.json');
+    const indexPath = path.join(DATA_DIR, (kind === 'scoring' ? 'scoring-log-index.json' : 'feed-log-index.json'));
     let index = {};
     if (fs.existsSync(indexPath)) {
       try { index = JSON.parse(fs.readFileSync(indexPath, 'utf8')) || {}; } catch (_) {}
@@ -318,21 +364,26 @@ const server = http.createServer((req, res) => {
     // An initial snapshot, so a page that connects while another browser is
     // active adopts the current log immediately (the client merges it
     // idempotently, exactly like its ordinary GET).
-    const current = readLogFromDisk(dateStr);
+    const current = readLogFromDisk(dateStr, 'feed');
     if (current) sseWrite(res, `event: feed-log\ndata: ${JSON.stringify(current)}\n\n`);
     return;
   }
 
-  // GET /api/feed-log?date=YYYY-MM-DD or /api/log?date=YYYY-MM-DD
-  if ((pathname === '/api/feed-log' || pathname === '/api/log') && req.method === 'GET') {
+  // GET /api/feed-log?date=YYYY-MM-DD | /api/log | /api/scoring-log
+  // The scoring log is a separate file with a separate route, so a read or a
+  // write of one can never touch the other.
+  if ((pathname === '/api/feed-log' || pathname === '/api/log' || pathname === '/api/scoring-log') && req.method === 'GET') {
+    const logKind = pathname === '/api/scoring-log' ? 'scoring' : 'feed';
     const dateStr = reqUrl.searchParams.get('date');
     if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
       sendError(res, 400, 'date query parameter in YYYY-MM-DD format is required');
       return;
     }
-    const log = readLogFromDisk(dateStr);
+    const log = readLogFromDisk(dateStr, logKind);
     if (log) {
       sendJSON(res, 200, log);
+    } else if (logKind === 'scoring') {
+      sendJSON(res, 200, { v: 1, date: dateStr, savedAt: Date.now(), entries: [], snapshots: {}, audit: [] });
     } else {
       // Return empty valid structure if not yet created on disk
       sendJSON(res, 200, {
@@ -345,13 +396,16 @@ const server = http.createServer((req, res) => {
         irregularities: {},
         grace: {},
         settled: [],
+        gameState: {},
+        audit: {},
       });
     }
     return;
   }
 
-  // POST /api/feed-log or /api/log
-  if ((pathname === '/api/feed-log' || pathname === '/api/log') && req.method === 'POST') {
+  // POST /api/feed-log | /api/log | /api/scoring-log
+  if ((pathname === '/api/feed-log' || pathname === '/api/log' || pathname === '/api/scoring-log') && req.method === 'POST') {
+    const postKind = pathname === '/api/scoring-log' ? 'scoring' : 'feed';
     let body = '';
     let tooLarge = false;
     req.setEncoding('utf8');
@@ -373,14 +427,15 @@ const server = http.createServer((req, res) => {
           sendError(res, 400, 'Invalid payload: must be object with v: 1 and valid date (YYYY-MM-DD)');
           return;
         }
-        const saved = writeLogToDisk(payload.date, payload);
+        const saved = writeLogToDisk(payload.date, payload, postKind);
         if (saved) {
           // Push the merged log to every open page for this date BEFORE the
           // POST response: the write is already durable, so another session's
           // page can show the new entry while this one is still being
           // acknowledged. (The posting page also receives it; its merge is
-          // idempotent and produces no re-render.)
-          const pushed = broadcastFeedLog(payload.date, saved);
+          // idempotent and produces no re-render.) The scoring log is not
+          // streamed: it is deliberately independent of the alert feed.
+          const pushed = postKind === 'scoring' ? 0 : broadcastFeedLog(payload.date, saved);
           sendJSON(res, 200, {
             ok: true,
             date: payload.date,

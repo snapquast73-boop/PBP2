@@ -36,6 +36,11 @@
       irregularities: {},
       grace: {},
       settled: [],
+      /* Official game state captured to the second (before/after each alert)
+       * and the internal observation notes. Both must survive a refresh, so
+       * they are part of the persisted payload. */
+      gameState: {},
+      audit: {},
     };
   }
 
@@ -75,6 +80,8 @@
       irregularities: (payload.irregularities && typeof payload.irregularities === 'object') ? payload.irregularities : {},
       grace: (payload.grace && typeof payload.grace === 'object') ? payload.grace : {},
       settled: Array.isArray(payload.settled) ? payload.settled.slice() : [],
+      gameState: (payload.gameState && typeof payload.gameState === 'object') ? payload.gameState : {},
+      audit: (payload.audit && typeof payload.audit === 'object') ? payload.audit : {},
     };
   }
 
@@ -144,6 +151,40 @@
     var settledSet = Object.create(null);
     base.settled.concat(add.settled).forEach(function (s) { settledSet[s] = true; });
 
+    /* Second-level state: union of the observed rings (deduplicated on the
+     * observation stamp) and of the per-alert captures (deduplicated on the
+     * event id), so merging two browsers never loses an observation. */
+    var gameState = Object.assign({}, base.gameState);
+    Object.keys(add.gameState).forEach(function (pk) {
+      var mine = gameState[pk] || { observed: [], alerts: [] };
+      var theirs = add.gameState[pk] || {};
+      var seenT = Object.create(null);
+      var observed = (mine.observed || []).slice();
+      observed.forEach(function (o) { if (o && o.t) seenT[o.t] = true; });
+      (theirs.observed || []).forEach(function (o) {
+        if (o && o.t && !seenT[o.t]) { seenT[o.t] = true; observed.push(o); }
+      });
+      observed.sort(function (a, b) { return String(a.t || '').localeCompare(String(b.t || '')); });
+      var seenId = Object.create(null);
+      var alerts = (mine.alerts || []).slice();
+      alerts.forEach(function (a) { if (a && a.eventId) seenId[a.eventId] = true; });
+      (theirs.alerts || []).forEach(function (a) {
+        if (a && a.eventId && !seenId[a.eventId]) { seenId[a.eventId] = true; alerts.push(a); }
+      });
+      gameState[pk] = { observed: observed.slice(-60), alerts: alerts.slice(-120) };
+    });
+
+    var audit = Object.assign({}, base.audit);
+    Object.keys(add.audit).forEach(function (pk) {
+      var prevNotes = Array.isArray(audit[pk]) ? audit[pk] : [];
+      var notes = Array.isArray(add.audit[pk]) ? add.audit[pk] : [];
+      var combined = prevNotes.slice();
+      notes.forEach(function (n) {
+        if (typeof n === 'string' && combined.indexOf(n) === -1) combined.push(n);
+      });
+      audit[pk] = combined.slice(-120);
+    });
+
     return {
       v: 1,
       date: date,
@@ -154,6 +195,8 @@
       irregularities: irregularities,
       grace: grace,
       settled: Object.keys(settledSet),
+      gameState: gameState,
+      audit: audit,
     };
   }
 

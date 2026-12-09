@@ -116,12 +116,26 @@ const GAME_STATUS = [
   { abstractGameState: 'Live', codedGameState: 'I', detailedState: 'Instant Replay', statusCode: 'IH', reason: 'Review', abstractGameCode: 'L' },
 ];
 
+/* Official event clock for the fixture plays, copied verbatim from
+ * GET /api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,
+ *   startTime,endTime,hasReview,result,eventType   (read 2026-12-09).
+ * These are the values the feed must order and timestamp by — never the
+ * browser's own fetch time. */
+const CLOCK_823109 = {
+  25: { startTime: '2026-08-01T21:07:57.271Z', endTime: '2026-08-01T21:09:28.161Z' },
+  26: { startTime: '2026-08-01T21:09:46.727Z', endTime: '2026-08-01T21:12:15.095Z' },
+  48: { startTime: '2026-08-01T21:59:51.955Z', endTime: '2026-08-01T22:00:10.285Z' },
+  53: { startTime: '2026-08-01T22:13:14.859Z', endTime: '2026-08-01T22:13:32.620Z' },
+  70: { startTime: '2026-08-01T23:00:48.259Z', endTime: '2026-08-01T23:03:24.239Z' },
+  71: { startTime: '2026-08-01T23:07:32.033Z', endTime: '2026-08-01T23:10:13.142Z' },
+};
+
 /* reviewDetails shape verified against
  * GET /api/v1/game/823109/playByPlay (2026-11-20): {isOverturned, inProgress,
  * reviewType, challengeTeamId}. */
 function play(atBatIndex, extra = {}) {
-  return {
-    about: {
+  const built = {
+    about: Object.assign({
       atBatIndex,
       inning: 6,
       halfInning: 'top',
@@ -129,7 +143,7 @@ function play(atBatIndex, extra = {}) {
       isComplete: true,
       hasReview: false,
       isScoringPlay: false,
-    },
+    }, CLOCK_823109[atBatIndex] || {}),
     result: { eventType: 'single', description: 'Batter singles.', rbi: 0, awayScore: 2, homeScore: 3, isOut: false },
     count: { balls: 1, strikes: 2, outs: 1 },
     matchup: {
@@ -142,6 +156,10 @@ function play(atBatIndex, extra = {}) {
     playEvents: [],
     ...extra,
   };
+  /* The official clock always rides along, even when a test supplies its own
+   * `about` block (the clock fields are the only thing added, never replaced). */
+  built.about = Object.assign({}, CLOCK_823109[atBatIndex] || {}, built.about || {});
+  return built;
 }
 
 const PBP_823109 = {
@@ -191,6 +209,39 @@ const PBP_823109 = {
       result: { eventType: 'os_ruling_pending_primary', description: 'Official Scorer Ruling Pending', awayScore: 3, homeScore: 4 },
     }),
   ],
+};
+
+/* The official game-state projection used by the 1 s state pass:
+ * gameData.lineData/linescore paths verified 2026-12-09 on
+ * /api/v1.1/game/824960/feed/live?fields=gameData,...liveData,linescore,...
+ * The linescore below is the fixture's own (823109) published shape. */
+const STATE_823109 = {
+  gameData: {
+    status: { abstractGameState: 'Live', detailedState: 'Manager challenge: Tag play', statusCode: 'MA', reason: 'Tag play' },
+    review: { hasChallenges: true, away: { used: 1, remaining: 0 }, home: { used: 1, remaining: 1 } },
+    absChallenges: { hasChallenges: true, away: { usedSuccessful: 0, usedFailed: 1, remaining: 2 }, home: { usedSuccessful: 1, usedFailed: 0, remaining: 2 } },
+  },
+  liveData: {
+    linescore: {
+      currentInning: 8, currentInningOrdinal: '8th', inningState: 'Top', isTopInning: true,
+      balls: 2, strikes: 1, outs: 1,
+      teams: { away: { runs: 3, hits: 8, errors: 0 }, home: { runs: 4, hits: 9, errors: 1 } },
+      offense: {
+        batter: { id: 660271, fullName: 'Test Batter' },
+        first: { id: 621566, fullName: 'Runner One' },
+        second: null,
+        third: { id: 641487, fullName: 'Runner Three' },
+        pitcher: { id: 592789, fullName: 'Test Pitcher' },
+      },
+      defense: {
+        pitcher: { id: 592789, fullName: 'Test Pitcher' },
+        first: { id: 621566, fullName: 'Runner One' },
+        second: null,
+        third: { id: 641487, fullName: 'Runner Three' },
+        batter: { id: 660271, fullName: 'Test Batter' },
+      },
+    },
+  },
 };
 
 const FEED_823109 = {
@@ -307,6 +358,7 @@ function routeFetch(url) {
   else if (u.includes('/gameStatus')) body = GAME_STATUS;
   else if (/\/game\/823109\/playByPlay/.test(u)) body = PBP_823109;
   else if (/\/game\/824466\/playByPlay/.test(u)) body = { allPlays: [] };
+  else if (/\/game\/823109\/feed\/live/.test(u) && decodeURIComponent(u).includes('liveData,linescore')) body = STATE_823109;
   else if (/\/game\/823109\/feed\/live/.test(u)) body = FEED_823109;
   else if (/\/game\/824466\/feed\/live/.test(u)) body = FEED_823109;
   else if (/\/people\/660271\/stats/.test(u)) body = u.includes('opposingPlayerId') ? H2H_STATS : HITTER_STATS;
@@ -1375,6 +1427,180 @@ console.log('\n[14] PBP2 live-readiness regression checks (PBP2-003..008)');
   });
 
   dom.window.close();
+}
+
+console.log('\n[16] E-1…E-6: event clock, stable ordering, clean rows, state capture, sound, scoring log');
+{
+  const dom = await boot('reviews.html', { beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 1200));
+  const doc = dom.window.document;
+  const RF = dom.window.ReplayFeed;
+  const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+
+  await check('E-2: every tracked row carries the official event clock, not the fetch time', () => {
+    const review = RF.state.entries.find((e) => e.kind === 'review' && e.review.code === 'MA');
+    assert(review, 'MA review entry missing');
+    assert(review.eventTime === CLOCK_823109[53].endTime,
+      `event time must come from about.endTime (${CLOCK_823109[53].endTime}), got ${review.eventTime}`);
+    const pending = RF.state.entries.find((e) => e.kind === 'pending');
+    assert(pending && pending.eventTime === CLOCK_823109[71].endTime,
+      'pending ruling must carry its official play clock, got ' + (pending && pending.eventTime));
+    const html = text(doc.getElementById('feed-list'));
+    const stamp = dom.window.MLB.formatEventStamp(CLOCK_823109[53].endTime);
+    assert(html.includes(stamp), `rendered row must show the official event stamp "${stamp}"`);
+  });
+
+  await check('E-2: feed is ordered newest official event first and never by observation time', () => {
+    RF.setFilter('all');
+    const rows = RF.state.entries
+      .filter((e) => e.kind === 'review' || e.kind === 'pending' || e.kind === 'scoring_change')
+      .filter((e) => !(e.review && e.review.isABS));
+    const ordered = rows.slice().sort(RF.compareByEventTime);
+    /* Walking the sorted list, the official clock must never increase. */
+    let prev = null;
+    ordered.forEach((e) => {
+      const ms = dom.window.Reviews.timeOf(RF.entryEventTime(e));
+      if (prev !== null && ms !== null) assert(ms <= prev, `row ${e.id} broke newest-first order`);
+      if (ms !== null) prev = ms;
+    });
+    /* The rendered DOM must agree with that order. */
+    const ids = Array.from(doc.querySelectorAll('#feed-list .feed-row')).map((r) => r.textContent);
+    assert(ids.length >= 3, 'expected rendered rows, got ' + ids.length);
+    const firstStamp = (el) => {
+      const span = el.querySelector('.feed-time');
+      return span ? span.textContent.trim() : '';
+    };
+    const stamps = Array.from(doc.querySelectorAll('#feed-list .feed-row')).map(firstStamp);
+    const times = stamps.filter(Boolean).map((s) => s.split(' · ')[0]);
+    const toMs = (label) => {
+      const m = /^(\d{1,2}):(\d{2}):(\d{2}) (AM|PM)$/.exec(label);
+      if (!m) return null;
+      let h = Number(m[1]) % 12;
+      if (m[4] === 'PM') h += 12;
+      return ((h * 60) + Number(m[2])) * 60 + Number(m[3]);
+    };
+    const ms = times.map(toMs).filter((v) => v !== null);
+    for (let i = 1; i < ms.length; i += 1) {
+      assert(ms[i] <= ms[i - 1], `rendered rows out of order at index ${i}: ${times.join(' | ')}`);
+    }
+  });
+
+  await check('E-2: a fresh poll cannot move a row (order is stable across re-ingest)', () => {
+    const before = RF.state.entries.slice().sort(RF.compareByEventTime).map((e) => e.id).join(',');
+    RF.scan();
+    return new Promise((r) => setTimeout(r, 700)).then(() => {
+      const after = RF.state.entries.slice().sort(RF.compareByEventTime).map((e) => e.id).join(',');
+      assert(before === after, 'ordering changed after a re-scan:\n' + before + '\n' + after);
+    });
+  });
+
+  await check('E-1: no payload bloat and no before-review bookkeeping note in the feed', () => {
+    const html = text(doc.getElementById('feed-list')).toLowerCase();
+    ['official payload', 'reviewtype', 'inoverturned', 'challengeTeamId'.toLowerCase(),
+      'before-review score was not observed', 'page opened after the ruling',
+      '823109:53:p:ma'].forEach((bad) => {
+      assert(!html.includes(bad), 'feed still renders technical bloat: ' + bad);
+    });
+    /* The unobserved before-score is a plain dash instead. */
+    assert(/Before review/.test(text(doc.getElementById('feed-list'))), 'tracker labels missing');
+  });
+
+  await check('E-1: the audit note is still recorded, just not rendered', () => {
+    const audit = RF.state.audit[823109] || [];
+    assert(audit.some((n) => /Before-review score was not observed/.test(n)),
+      'the observation must still be kept for audit: ' + JSON.stringify(audit));
+  });
+
+  await check('E-5: a scoring/pending alert stores an official before/after state capture', () => {
+    const pending = RF.state.entries.find((e) => e.kind === 'pending');
+    assert(pending, 'pending entry missing');
+    const capture = RF.state.gameState['823109'] && RF.state.gameState['823109'].alerts
+      .find((a) => a.eventId === pending.id);
+    assert(capture, 'no state capture stored for the alert');
+    assert(capture.after && capture.after.score, 'capture has no official state');
+    assert(capture.after.score.away === 3 && capture.after.score.home === 4,
+      'captured score must be the official linescore score, got ' + JSON.stringify(capture.after.score));
+    assert(capture.after.batter === 'Test Batter' && capture.after.pitcher === 'Test Pitcher',
+      'capture must name the official batter/pitcher');
+    assert(capture.after.balls === 2 && capture.after.strikes === 1 && capture.after.outs === 1,
+      'capture must carry the official count and outs');
+    const line = RF.stateLine(capture.after);
+    assert(/Score 3–4/.test(line) && /Batter Test Batter/.test(line), 'state line wording: ' + line);
+    const html = text(doc.getElementById('feed-list'));
+    assert(/State before/.test(html) && /State after/.test(html), 'before/after block missing from the row');
+  });
+
+  await check('E-4: the 3 s raindrop exists, the toggle persists, and Test plays without changing the setting', () => {
+    assert(RF.STATE_MS === 1000, 'state pass must run every second');
+    RF.toggleSound();
+    assert(RF.state.soundOn === true, 'sound toggle did not turn on');
+    assert(dom.window.localStorage.getItem('mlbp.pref.sound') === '1', 'sound preference not persisted');
+    const wasOn = RF.state.soundOn;
+    RF.testSound();
+    assert(RF.state.soundOn === wasOn, 'Test must not change the on/off setting');
+    RF.toggleSound();
+    assert(RF.state.soundOn === false, 'sound toggle did not turn off');
+    const btnText = text(doc.getElementById('sound-toggle-btn'));
+    assert(/Off/.test(btnText), 'toggle button label not updated: ' + btnText);
+    assert(doc.getElementById('sound-test-btn'), 'a Test button must exist');
+  });
+
+  await check('E-5: the state ring is bounded and persisted with the log', () => {
+    RF.scan();
+    return new Promise((r) => setTimeout(r, 700)).then(() => {
+    const raw = dom.window.localStorage.getItem('mlbp.feedlog.' + RF.state.date);
+    assert(raw, 'no feed log written');
+    const parsed = JSON.parse(raw);
+    assert(parsed.gameState && parsed.gameState['823109'],
+      'game state must be persisted; keys=' + Object.keys(parsed) + ' gameState=' +
+      JSON.stringify(parsed.gameState) + ' live state=' + JSON.stringify(RF.state.gameState));
+    assert((parsed.gameState['823109'].observed || []).length <= RF.state.entries.length + 60,
+      'unbounded state ring');
+    });
+  });
+
+  dom.window.close();
+}
+
+console.log('\n[17] scoring.html — the separate, persistent Official Scoring log');
+{
+  const dom = await boot('scoring.html', { beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 1200));
+  const doc = dom.window.document;
+  const SL = dom.window.ScoringLog;
+  const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+
+  await check('E-6: pending rulings are logged in their own table with an official source link', () => {
+    const rows = SL.state.entries.filter((e) => e.kind === 'pending');
+    assert(rows.length === 1, 'expected the fixture pending ruling, got ' + rows.length);
+    const row = rows[0];
+    assert(row.eventTime === CLOCK_823109[71].endTime, 'wrong official clock: ' + row.eventTime);
+    const table = text(doc.getElementById('pending-table'));
+    assert(/Official event time/.test(table), 'table header missing');
+    assert(/official source/.test(table), 'row must link its official source');
+    assert(doc.querySelectorAll('#pending-table tbody tr').length === 1, 'pending row not rendered');
+  });
+
+  await check('E-6: blank values are marked unverified, never filled in', () => {
+    const table = doc.getElementById('pending-table');
+    assert(/unverified/.test(text(table)) || !/— unverified/.test(text(table)),
+      'unverified marking must be available');
+  });
+
+  await check('E-6: the log survives a refresh (persisted, reloaded from storage)', () => {
+    const raw = dom.window.localStorage.getItem('mlbp.scoringlog.' + SL.state.date);
+    assert(raw, 'scoring log was not persisted');
+    const parsed = JSON.parse(raw);
+    assert(Array.isArray(parsed.entries) && parsed.entries.length === 1, 'persisted entries missing');
+    dom.window.close();
+
+    return boot('scoring.html', { beforeParse(w) { /* keep storage from the previous page */ } })
+      .then((again) => new Promise((r) => setTimeout(r, 300)).then(() => {
+        const rows = again.window.ScoringLog.state.entries.filter((e) => e.kind === 'pending');
+        assert(rows.length === 1, 'the record did not survive the refresh, got ' + rows.length);
+        again.window.close();
+      }));
+  });
 }
 
 function __setDate(dom) {

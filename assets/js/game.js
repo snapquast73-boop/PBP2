@@ -517,8 +517,10 @@
 
       var reviewChips = reviewList.map(function (r) {
         var cls2 = r.isABS ? 'chip-abs' : (r.isBoundary ? 'chip-warn' : 'chip-review');
-        return UI.chip('🚨 ' + r.typeLabel + ' — ' + r.outcome, cls2,
-          r.reason ? 'Official reason: ' + r.reason : r.typeLabel);
+        var stamp = r.eventTime ? ' · ' + MLB.formatEventTime(r.eventTime) : '';
+        return UI.chip('🚨 ' + r.typeLabel + ' — ' + r.outcome + stamp, cls2,
+          (r.reason ? 'Official reason: ' + r.reason : r.typeLabel) +
+          (r.eventTime ? ' · official event clock ' + MLB.formatEventStamp(r.eventTime) : ''));
       }).join('');
 
       html.push('<div class="' + cls + '">' +
@@ -637,9 +639,13 @@
 
     var cards = gamesReviews.map(function (r) {
       var cls = 'review-card' + (r.inProgress ? ' is-live' : '') + (r.runsAtRiskCount ? ' is-at-risk' : '');
+      /* Score block: the official score at the play, and — only when a
+       * reviewed run could come off — what the score would become.
+       * Conditional possibilities are marked as such; nothing else is added. */
       var tracker = '<dl class="score-track">';
       if (r.score) {
-        tracker += '<dt>Score after the play</dt><dd>' + r.score.away + '–' + r.score.home + '</dd>';
+        tracker += '<dt>' + (r.inProgress ? 'Score at the review' : 'Score after the play') + '</dt><dd>' +
+          r.score.away + '–' + r.score.home + '</dd>';
       }
       if (r.possibleScore) {
         tracker += '<dt>If the reviewed run(s) come off</dt><dd>' + r.possibleScore.away + '–' + r.possibleScore.home +
@@ -655,6 +661,10 @@
             ? '<span>Challenged by ' + UI.esc(r.challenger) + (r.challengerRole ? ' (' + UI.esc(r.challengerRole) + ')' : '') + '</span>'
             : '') +
           '<span>' + UI.esc(r.outcome) + '</span>' +
+          (r.eventTime
+            ? '<span class="feed-time" title="Official event clock from the MLB play-by-play payload">' +
+              UI.esc(MLB.formatEventStamp(r.eventTime)) + '</span>'
+            : '<span class="feed-time feed-time-unknown">time not published</span>') +
           '<a href="https://statsapi.mlb.com/api/v1/game/' + encodeURIComponent(state.gamePk) + '/playByPlay" target="_blank" rel="noopener" title="Official MLB StatsAPI play-by-play source">MLB API ↗</a>' +
         '</div>' +
         '<div class="review-title">' + UI.esc(r.batter.name || '') + ' vs ' + UI.esc(r.pitcher.name || '') + '</div>' +
@@ -666,7 +676,7 @@
           : '') +
         (r.runsAtRiskCount
           ? '<div class="feed-chips">' + UI.chip('⚠️ ' + r.runsAtRiskCount + ' run(s) at risk', 'chip-danger',
-              'Official payload credits these scoring movements to the reviewed event') + '</div>'
+              'These runs were credited to the reviewed play and could come off the scoreboard') + '</div>'
           : '') +
         tracker +
         (r.irregularity ? '<div class="feed-irregular">' + UI.esc(r.irregularity) + '</div>' : '') +
@@ -677,12 +687,13 @@
       return '<div class="review-card">' +
         '<div class="review-head"><span class="review-type">✏️ Official scoring change</span>' +
           '<span>' + UI.esc(c.inningLabel || '') + '</span>' +
-          '<span>' + UI.esc(c.batter || '') + '</span></div>' +
+          '<span>' + UI.esc(c.batter || '') + '</span>' +
+          (c.eventTime ? '<span class="feed-time" title="Official event clock of the play whose ruling changed">' +
+            UI.esc(MLB.formatEventStamp(c.eventTime)) + '</span>' : '') + '</div>' +
         '<div class="feed-sub">Initial call: ' + UI.esc(c.from && c.from.description ? c.from.description : '') + '</div>' +
         '<div class="feed-sub">Final ruling: ' + UI.esc(c.to && c.to.description ? c.to.description : '') + '</div>' +
         (c.scoreAfter ? '<div class="counter-note">Official score after the play: ' +
           UI.esc(c.scoreAfter.away) + '–' + UI.esc(c.scoreAfter.home) + '</div>' : '') +
-        '<div class="feed-irregular">Attribution: ' + UI.esc(c.attribution || 'Official scorer / Elias / club review') + '</div>' +
       '</div>';
     }).join('');
 
@@ -755,15 +766,52 @@
     updateReviewBadge();
   }
 
+  /* Scoring changes for this game come from BOTH persistent records: the
+   * Replay Feed log and the separate scoring.html log (mlbp.scoringlog.<date>).
+   * Reading both means a change logged on the scoring page is visible here even
+   * if the alert feed has not run in this browser. */
   function applyScoringChangesFromLog() {
     state.scoringChanges = [];
-    if (!state.log || !Array.isArray(state.log.entries)) return;
     var pk = String(state.gamePk);
-    state.log.entries.forEach(function (entry) {
-      if (entry && entry.kind === 'scoring_change' && String(entry.gamePk) === pk) {
-        if (entry.change) state.scoringChanges.push(entry.change);
-      }
-    });
+    var seen = Object.create(null);
+
+    function take(change) {
+      if (!change) return;
+      var key = String(change.atBatIndex) + '>' + ((change.to && change.to.eventType) || change.finalEventType || '');
+      if (seen[key]) return;
+      seen[key] = true;
+      state.scoringChanges.push(change);
+    }
+
+    if (state.log && Array.isArray(state.log.entries)) {
+      state.log.entries.forEach(function (entry) {
+        if (entry && entry.kind === 'scoring_change' && String(entry.gamePk) === pk) take(entry.change);
+      });
+    }
+
+    /* Separate scoring log (its own storage key, its own scan loop). */
+    var date = state.date || (state.feed && state.feed.gameData && state.feed.gameData.datetime &&
+      state.feed.gameData.datetime.officialDate);
+    if (date) {
+      try {
+        var raw = global.localStorage && global.localStorage.getItem('mlbp.scoringlog.' + date);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          (parsed && parsed.entries || []).forEach(function (entry) {
+            if (!entry || entry.kind !== 'change' || String(entry.gamePk) !== pk) return;
+            take({
+              atBatIndex: entry.atBatIndex,
+              inningLabel: entry.inningLabel,
+              batter: entry.batter,
+              eventTime: entry.eventTime || null,
+              from: { description: entry.initialWording, eventType: entry.initialEventType },
+              to: { description: entry.finalWording, eventType: entry.finalEventType },
+              scoreAfter: entry.scoreAfter || null,
+            });
+          });
+        }
+      } catch (e) { /* a malformed log must never break the game page */ }
+    }
   }
 
   function renderAll() {

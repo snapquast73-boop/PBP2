@@ -229,6 +229,54 @@
     return null;
   }
 
+  /* ---------------------------------------------------- official event time
+   *
+   * The feed shows WHEN THE EVENT HAPPENED, never when the page fetched it.
+   * StatsAPI publishes that clock on every play and on every playEvent:
+   *   allPlays[i].about.startTime   "2026-08-01T20:12:10.802Z"
+   *   allPlays[i].about.endTime     "...T20:13:17.210Z"
+   *   allPlays[i].playEvents[n].startTime / endTime
+   * verified 2026-12-09 on
+   *   /api/v1/game/824960/playByPlay?fields=allPlays,about,atBatIndex,
+   *     startTime,endTime,isComplete,playEvents,index,isPitch
+   *   /api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,
+   *     startTime,endTime,hasReview,result,eventType
+   * Nothing is inferred: a missing value stays null and the row says so. */
+
+  function isoOrNull(value) {
+    if (!value) return null;
+    var ms = Date.parse(value);
+    return isFinite(ms) ? new Date(ms).toISOString() : null;
+  }
+
+  /* Milliseconds since epoch for an ISO stamp, or null. */
+  function timeOf(iso) {
+    if (!iso) return null;
+    var ms = Date.parse(iso);
+    return isFinite(ms) ? ms : null;
+  }
+
+  /* Official clock for one event of a play.
+   *   - pitch-level event: that playEvent's startTime/endTime
+   *   - play-level event : the play's about.startTime/endTime
+   * The event's END is the moment the result was known (a challenge is
+   * announced when the play ends), so it is preferred for ordering; START is
+   * kept because it is the moment the event began. */
+  function eventTimeOf(play, playIndex) {
+    var about = (play && play.about) || {};
+    var events = (play && play.playEvents) || [];
+    var ev = (playIndex !== null && playIndex !== undefined) ? events[playIndex] : null;
+    var start = isoOrNull(ev && ev.startTime) || isoOrNull(about.startTime);
+    var end = isoOrNull(ev && ev.endTime) || isoOrNull(about.endTime);
+    var source = (ev && (ev.startTime || ev.endTime)) ? 'playEvents' : (about.startTime || about.endTime ? 'about' : null);
+    return {
+      startTime: start,
+      endTime: end,
+      time: end || start || null,
+      source: source,
+    };
+  }
+
   function halfInningLabel(play) {
     var about = (play && play.about) || {};
     var half = about.halfInning || (about.isTopInning === false ? 'bottom' : 'top');
@@ -327,11 +375,17 @@
           }
         }
 
+        var clock = eventTimeOf(play, playIndex);
+
         out.push({
           id: key,
           gamePk: gamePk,
           atBatIndex: atBatIndex,
           playIndex: playIndex,
+          eventStartTime: clock.startTime,
+          eventEndTime: clock.endTime,
+          eventTime: clock.time,
+          eventTimeSource: clock.source,
           code: code,
           family: info.family,
           typeLabel: info.typeLabel,
@@ -393,6 +447,10 @@
             gamePk: gamePk,
             atBatIndex: atBatIndex,
             playIndex: null,
+            eventStartTime: isoOrNull(about.startTime),
+            eventEndTime: isoOrNull(about.endTime),
+            eventTime: isoOrNull(about.endTime) || isoOrNull(about.startTime),
+            eventTimeSource: (about.startTime || about.endTime) ? 'about' : null,
             code: '',
             family: 'unknown',
             typeLabel: 'Review (type not in payload)',
@@ -423,7 +481,7 @@
             absCountBefore: null,
             absCountAfter: null,
             reviewDetails: null,
-            irregularity: 'Play flagged hasReview but the payload has no reviewDetails block — type and outcome are unverified.',
+            irregularity: 'MLB marks this play as reviewed but has not published the review type or outcome — shown as unverified.',
           });
         }
       }
@@ -458,6 +516,10 @@
         description: res.description || '',
         batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
         pitcher: (play.matchup && play.matchup.pitcher && play.matchup.pitcher.fullName) || '',
+        eventStartTime: isoOrNull(about.startTime),
+        eventEndTime: isoOrNull(about.endTime),
+        eventTime: isoOrNull(about.endTime) || isoOrNull(about.startTime),
+        eventTimeSource: (about.startTime || about.endTime) ? 'about' : null,
         score: scoreOf(play, meta && meta.feed),
         teams: (meta && meta.teams) || null,
         source: 'GET /api/v1/eventTypes — os_ruling_pending_primary / os_ruling_pending_prior (' +
@@ -493,6 +555,10 @@
       errors: errors,
       inningLabel: halfInningLabel(play),
       batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
+      /* Official clock of the play whose ruling changed (see eventTimeOf). */
+      eventStartTime: isoOrNull(about.startTime),
+      eventEndTime: isoOrNull(about.endTime),
+      eventTime: isoOrNull(about.endTime) || isoOrNull(about.startTime),
     };
   }
 
@@ -533,6 +599,11 @@
           atBatIndex: after.atBatIndex,
           inningLabel: after.inningLabel,
           batter: after.batter,
+          /* The reclassification is observed later, but the event it corrects
+           * is the play itself, whose official clock is `after.eventTime`. */
+          eventStartTime: after.eventStartTime || null,
+          eventEndTime: after.eventEndTime || null,
+          eventTime: after.eventTime || null,
           from: before,
           to: after,
           scoreAfter: { away: after.awayScore, home: after.homeScore },
@@ -697,6 +768,9 @@
     snapshotPlays: snapshotPlays,
     diffSnapshots: diffSnapshots,
     classificationOf: classificationOf,
+    eventTimeOf: eventTimeOf,
+    timeOf: timeOf,
+    isoOrNull: isoOrNull,
     managerCounters: managerCounters,
     absCounters: absCounters,
     counterRegression: counterRegression,
