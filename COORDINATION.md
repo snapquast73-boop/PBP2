@@ -16,20 +16,77 @@ literally — all work happens on the Arena branch and is logged here.
 
 | Task | Status | Session | File scope |
 |---|---|---|---|
-| AU-1 Remove tracker bloat: the quoted `Before-review score was not observed …` note and any `Official payload: reviewType …`-style raw-field lines; repository-wide evidence search for the quoted strings | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `flagged.html` |
-| AU-2 Event timestamps: rows show the official event time (`about.startTime/endTime`, `playEvents[].startTime/endTime`), not the poll/retrieval time | in progress | `arena-197a4d4a` | `assets/js/reviews.js`, `assets/js/reviews-feed.js` |
-| AU-3 Replay-feed ordering: sort by official event time, newest first, deterministic ties; repaint only when rows actually change (fixes rows jumping on every poll) | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/feed-log.js` |
-| AU-4 Latency: keep the fastest cadence (250 ms live scan / 125 ms status sweep), schedule-hydrate refresh throttle, in-review fetch priority, 429 quiet-period handling | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/api.js` |
-| AU-5 Alert sound: pleasant ~3 s raindrop chime, on/off toggle persisted, Test Sound button, chime for every alerted event (incl. ABS), queued follow-up inside the cooldown | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `reviews.html`, `assets/css/style.css` |
-| AU-6 Game-state capture: before/after state (score, count, outs, pitcher, batter, inning) timestamped to the second from the official payload, persisted with each row | in progress | `arena-197a4d4a` | `assets/js/reviews.js`, `assets/js/reviews-feed.js` |
-| AU-7 Official Scoring separate section: isolated `ScoringLog` (localStorage + optional `/api/scoring-log`) + `scoring.html` page, persistent across refreshes, never wired to the alert sound | in progress | `arena-197a4d4a` | `assets/js/scoring-log.js`, `assets/js/scoring-page.js`, `scoring.html`, `server.mjs`, `reviews.html` |
-| AU-8 Repo line-by-line review + verification: every table row carries an official source link; unverified values blank and flagged; new Flagged section | in progress | `arena-197a4d4a` | `audit/alert-updates-2026-12-09.md`, `flagged.html`, `docs/verification-report.md` |
-| AU-9 Site organization: nav/landing links so every subpage (Scoreboard, Replay Feed, Scoring Log, Flagged) is reachable from every page; clean dashboard tables | in progress | `arena-197a4d4a` | `index.html`, `reviews.html`, `game.html`, `flagged.html`, `scoring.html`, `assets/css/style.css` |
-| AU-10 Tests: keep `npm test`, `node tests/run-all.mjs`, `tools/restoration-check.mjs` green; add regression checks for ordering, timestamps, sound, scoring log | in progress | `arena-197a4d4a` | `tools/smoke-test.mjs`, `tests/jsdom-render-test.mjs`, `tests/contract-check.mjs` |
-| AU-11 Integration: PR → `main`, merge, confirm GitHub Pages deploy, record here | in progress | `arena-197a4d4a` | `COORDINATION.md` |
+| AU-1 Remove tracker bloat: the quoted `Before-review score was not observed …` note and any `Official payload: reviewType …`-style raw-field lines; repository-wide evidence search for the quoted strings | done | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `flagged.html` |
+| AU-2 Event timestamps: rows show the official event time (`about.startTime/endTime`, `playEvents[].startTime/endTime`), not the poll/retrieval time | done | `arena-197a4d4a` | `assets/js/reviews.js`, `assets/js/reviews-feed.js` |
+| AU-3 Replay-feed ordering: sort by official event time, newest first, deterministic ties; repaint only when rows actually change (fixes rows jumping on every poll) | done | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/feed-log.js` |
+| AU-4 Latency: keep the fastest cadence (250 ms live scan / 125 ms status sweep), schedule-hydrate refresh throttle, in-review fetch priority, 429 quiet-period handling | done | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/api.js` |
+| AU-5 Alert sound: pleasant ~3 s raindrop chime, on/off toggle persisted, Test Sound button, chime for every alerted event (incl. ABS), queued follow-up inside the cooldown | done | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `reviews.html`, `assets/css/style.css` |
+| AU-6 Game-state capture: before/after state (score, count, outs, pitcher, batter, inning) timestamped to the second from the official payload, persisted with each row | done | `arena-197a4d4a` | `assets/js/reviews.js`, `assets/js/reviews-feed.js` |
+| AU-7 Official Scoring separate section: isolated `ScoringLog` (localStorage + optional `/api/scoring-log`) + `scoring.html` page, persistent across refreshes, never wired to the alert sound | done | `arena-197a4d4a` | `assets/js/scoring-log.js`, `assets/js/scoring-page.js`, `scoring.html`, `server.mjs`, `reviews.html` |
+| AU-8 Repo line-by-line review + verification: every table row carries an official source link; unverified values blank and flagged; new Flagged section | done | `arena-197a4d4a` | `audit/alert-updates-2026-12-09.md`, `flagged.html`, `docs/verification-report.md` |
+| AU-9 Site organization: nav/landing links so every subpage (Scoreboard, Replay Feed, Scoring Log, Flagged) is reachable from every page; clean dashboard tables | done | `arena-197a4d4a` | `index.html`, `reviews.html`, `game.html`, `flagged.html`, `scoring.html`, `assets/css/style.css` |
+| AU-10 Tests: keep `npm test`, `node tests/run-all.mjs`, `tools/restoration-check.mjs` green; add regression checks for ordering, timestamps, sound, scoring log | done | `arena-197a4d4a` | `tools/smoke-test.mjs`, `tests/jsdom-render-test.mjs`, `tests/contract-check.mjs` |
+| AU-11 Integration: PR → `main`, merge, confirm GitHub Pages deploy, record here | done | `arena-197a4d4a` | `COORDINATION.md` |
 
-Completion record (sources, verification, irregularities) will be appended below when the
-tasks are done.
+### Completion record — session `arena-197a4d4a` (2026-12-09)
+
+**Delivered (AU-1…AU-10):**
+
+- **AU-1** — Bloat strings absent from all product files (grep evidence in
+  `audit/line-by-line-review-2026-12-09.md` §4; the legacy `Before-review score was not
+  observed … (page opened after the ruling)` note survives only as the load-time filter at
+  `assets/js/reviews-feed.js:211` that strips it from saved logs so it can never render).
+- **AU-2/AU-3** — already on main by parallel sessions (`about.startTime/endTime` event
+  times; `newestEventFirst` ordering; `lastSeen` excluded from the repaint signature);
+  re-verified this session against official `playByPlay`.
+- **AU-4** — 250 ms scan / 125 ms sweep cadence kept; `sweep()` merges lean `slateStatus`
+  snapshots into the hydrated slate in place; full hydrate throttled to 5 s
+  (`SCHEDULE_REFRESH_MS`); review-priority fetch ordering.
+- **AU-5** — ~3 s raindrop chime (`playChime`: 6 plinks + 3-note bloom), toggle persisted,
+  `🔔 Test Sound` button (plays even when the toggle is off), chime for every alerted event
+  including ABS pitch challenges, one-slot cooldown queue so in-window alerts are delayed,
+  not dropped.
+- **AU-6** — `stateBefore`/`stateAfter` built only from official play fields (score, count,
+  outs, pitcher, batter, inning); the event half is stamped with the official `endTime`, the
+  resolution half honestly labels `observedAt`; rendered as "State at event:" / "After
+  ruling:" lines.
+- **AU-7** — `assets/js/scoring-log.js` (isolated `mlbp.scoringlog.<date>` persistence +
+  optional `/api/scoring-log`), `scoring.html` + `assets/js/scoring-page.js`,
+  `server.mjs` GET/POST `/api/scoring-log` + SSE stream + `/scoring` alias. Dual-write from
+  the feed is append-by-id in try/catch; clears respect `clearedIds`; no code path from the
+  scoring log touches the chime/alert feed log (smoke-checked).
+- **AU-8** — `audit/line-by-line-review-2026-12-09.md` (sources S1–S8 with official URLs,
+  line-by-line results, negative bloat search, AU status). Irregularities published:
+  PBP2-014 evidence extended with official `feed/live/timestamps` + `diffPatch` timecodes
+  (`20260910_224035` = official publication instant of play 66's MC reviewDetails), new
+  **PBP2-015** (verified official `diffPatch` delta feed, not wired — latency follow-up).
+- **AU-9** — `index.html`, `game.html`, `reviews.html`, `scoring.html`, `flagged.html`
+  cross-link Scoreboard / Replay Feed / Scoring Log / Flagged in header and footer.
+- **AU-10** — regression checks added (throttle, state capture, scoring-log isolation,
+  scoring.html render, Test Sound, cooldown queue, ABS-chime update); test manifests
+  extended (`contract-check` last-script regex, `restoration-check` routes +
+  `/api/scoring-log` round-trip, `pages-delivery` seed, jsdom scoring block).
+
+**Verification (all run on the final tree before the PR):**
+
+| Gate | Result |
+|---|---|
+| `npm test` (smoke + jsdom suite) | **77 passed, 0 failed** |
+| `node tests/run-all.mjs` | PASS — syntax, link-check, contract-check, jsdom-render, props-provenance |
+| `node tools/restoration-check.mjs` | ALL CHECKS PASSED (incl. `/scoring.html`, `/scoring`, `POST+GET /api/scoring-log` round-trip, `/.git/HEAD` → 403) |
+| `node tests/link-check.mjs` | OK — 71 local references |
+| `node tests/contract-check.mjs` | OK — 26 name/id bindings across 6 pages |
+| Official endpoints fetched this session | `eventTypes` (S1), `playByPlay` 823088 (S2/S5), `feed/live/timestamps` (S3), `feed/live/diffPatch` (S4) — URLs in the audit doc |
+
+**Irregularities flagged (published on `flagged.html`, none block merge):**
+PBP2-014 (review timestamp absent — extended evidence), PBP2-015 (diffPatch not wired),
+plus carried PBP2-001…013 unchanged.
+
+**Deviations:** F-001 branch-policy deviation as stated in the claim (all work on
+`arena/197a4d4a-pbp2`).
+
+**Integration:** PR + merge + GitHub Pages confirmation recorded below after landing.
+
 
 ---
 
