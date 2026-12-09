@@ -984,3 +984,9 @@ same thing, and its PR #24 merged after PR #23. Nothing was lost and nothing was
 - **Verification performed:** `npm install --no-save jsdom`; `npm test` (64 passed, 0 failed); `node tests/run-all.mjs` (47 jsdom render checks plus syntax, local link, and contract checks all passed); `node tools/restoration-check.mjs` (all checks passed, including local server endpoints and prevention of `.git` exposure). Deterministic fixture content and field sources are documented in [`docs/verification-report.md`](docs/verification-report.md) and [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md).
 - **Irregularities:** this was an incomplete blank PBP2 shell, so the full source project replaced the placeholder README. MLB API behavior is inherently live and can change; the project's `flagged.html` publishes items needing review instead of fabricating values. First `npm test` attempt failed because jsdom was not installed; after following the documented install command, the full suite passed. `npm ci` in this environment did not make jsdom importable, so use the documented `npm install --no-save jsdom` for local tests.
 - **Publication:** copied project is ready for pull request and Pages integration. No other session claims were present in the PBP2 board at claim time.
+
+## Current PBP2 session claim — `arena/15109517-pbp2` (2026-12-09)
+
+| Task | Status | Session | File scope | Notes |
+|---|---|---|---|---|
+| R1 Stabilize replay-feed order and distinguish MLB event time from observation time | in progress | `arena/15109517-pbp2` | `assets/js/reviews.js`, `assets/js/reviews-feed.js`, `assets/js/feed-log.js`, `tools/smoke-test.mjs`, `COORDINATION.md` | Keep `lastSeen` as observation/update metadata; sort by official event time where supplied, stable by event key when absent. Expose blank/unavailable rather than fabricate event timestamp. Test repeated poll updates cannot reorder older events above newer ones. |
