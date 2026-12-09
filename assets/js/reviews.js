@@ -239,9 +239,17 @@
   }
 
   /* MLB's play-by-play exposes event timestamps on playEvents and plate-
-   * appearance timestamps on about. Prefer the reviewed event's official
-   * startTime; play-level records use the official endTime. Never substitute
-   * the browser's retrieval/last-seen time when an API timestamp is absent. */
+   * appearance timestamps on about.
+   *
+   * Pitch-level reviews (ABS, or any review attached to one pitch) are ordered
+   * by THAT PITCH's own startTime.  Using the plate appearance's endTime here
+   * would place a challenge made on pitch 2/3,000 below a play that happened
+   * later in the same half-inning — the exact "rows jump around" symptom — so
+   * the event's own time always wins when the payload publishes it.
+   *
+   * Play-level reviews use the play's startTime (when the reviewed play
+   * happened); endTime remains the fallback when startTime is absent.  Never
+   * substitute the browser's retrieval/last-seen time. */
   function officialEventTime(play, playIndex) {
     if (!play) return null;
     var events = play.playEvents || [];
@@ -250,7 +258,7 @@
       return event.startTime || event.endTime || null;
     }
     var about = play.about || {};
-    return about.endTime || about.startTime || null;
+    return about.startTime || about.endTime || null;
   }
 
   function officialEventTimeLabel(play, playIndex) {
@@ -261,7 +269,7 @@
       return event.startTime ? 'Event' : (event.endTime ? 'Event end' : '');
     }
     var about = play.about || {};
-    return about.endTime ? 'Play end' : (about.startTime ? 'Play start' : '');
+    return about.startTime ? 'Play start' : (about.endTime ? 'Play end' : '');
   }
 
   function challengerLabel(side, teams, gamePk) {

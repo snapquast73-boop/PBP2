@@ -921,8 +921,21 @@ console.log('\n[10] live-API shape & replay-audit regressions (1f908513 / RR-01.
 
     assert(rows[0].absPitchNumber === 3, 'RR-02: expected official pitchNumber 3, got ' + rows[0].absPitchNumber);
     assert(rows[0].eventTime === '2026-09-15T23:01:02.000Z', 'review timestamp must come from the official playEvent startTime');
-    assert(rows[1].eventTime === '2026-09-15T23:06:00.000Z' && rows[1].eventTimeLabel === 'Play end',
-      'play-level review must use and label the official play end, not claim a separate review time');
+    /* MERGED 2026-12-09: a review attached to the whole play (no per-pitch
+     * reviewDetails) is ordered by when that play STARTED, because the play's
+     * endTime can be after a later event in the same half-inning — using it
+     * made a mid-inning challenge sort below events that happened after it.
+     * The end time is still used when the payload has no startTime. */
+    assert(rows[1].eventTime === '2026-09-15T23:05:00.000Z' && rows[1].eventTimeLabel === 'Play start',
+      'play-level review must use and label the official play start');
+    const noStart = play(87, {
+      about: { atBatIndex: 87, inning: 9, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true,
+        endTime: '2026-09-15T23:09:30.000Z' },
+      reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MA', challengeTeamId: 136 },
+    });
+    const fallback = w.Reviews.extractReviews([noStart], { gamePk: 823243, teams: { away: { id: 136 }, home: { id: 142 } } });
+    assert(fallback[0].eventTime === '2026-09-15T23:09:30.000Z' && fallback[0].eventTimeLabel === 'Play end',
+      'when startTime is absent the official play end must still be used and labelled');
     assert(rows[1].absPitchNumber === 3 && rows[1].absCountBefore.strikes === 2,
       'PA-ending MJ should resolve final pitch count 0-2 -> 0-3, got ' + JSON.stringify(rows[1]));
   });

@@ -35,11 +35,14 @@ const PBP_FIELDS = 'allPlays,about,atBatIndex,startTime,endTime,isComplete,revie
 
 async function timedJson(url) {
   const t0 = performance.now();
+  /* cache: 'no-store' bypasses any local HTTP cache so the number is a real
+   * network round trip.  (The API itself still sends Cache-Control max-age=10,
+   * which is why no client can be fresher than that — reported below.) */
   const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
   const body = await res.json();
   const ms = performance.now() - t0;
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
-  return { ms, body };
+  return { ms, body, cacheControl: res.headers.get('cache-control') };
 }
 
 function stat(samples) {
@@ -95,11 +98,13 @@ console.log(`  games on slate: ${games.length} (live: ${live.length})`);
 /* 2/3. play-by-play round trip + payload lag ------------------------------- */
 const rtSamples = [];
 const lagSamples = [];
+let lastCacheControl = '';
 for (const g of targets) {
   const url = `${API}/v1/game/${g.gamePk}/playByPlay?fields=${encodeURIComponent(PBP_FIELDS)}`;
   try {
     const r = await timedJson(url);
     const arrivedAt = Date.now();
+    if (r.cacheControl) lastCacheControl = r.cacheControl;
     rtSamples.push(r.ms);
     const plays = (r.body && r.body.allPlays) || [];
     for (const p of plays.slice(-10)) {
@@ -118,15 +123,22 @@ for (const g of targets) {
 if (rtSamples.length) {
   console.log(`  play-by-play round trip (250 ms alert request): ${fmt(stat(rtSamples))}`);
 }
-if (lagSamples.length) {
-  console.log(`  payload lag (arrival − official endTime, completed plays): ${fmt(stat(lagSamples))}`);
-  if (!live.length) {
-    console.log('  NOTE: no game is live right now, so these lag figures describe archived plays,');
-    console.log('        not live freshness. Re-run during a live game for the meaningful number.');
-  }
+/* The API's own cache directive bounds how fresh ANY client can be; report it
+ * verbatim rather than paraphrasing. */
+if (lastCacheControl) {
+  console.log(`  Cache-Control on the last response (API's own freshness ceiling): ${lastCacheControl}`);
+}
+if (!live.length) {
+  console.log('  payload lag: NOT MEASURED — no game is live right now, so arrival minus an archived');
+  console.log('               play\'s endTime would only report how old the archive is. Re-run during a');
+  console.log('               live game for the meaningful end-to-end staleness figure.');
+} else if (lagSamples.length) {
+  const usable = lagSamples.filter((ms) => ms <= 10 * 60 * 1000);
+  console.log(`  payload lag (arrival − official endTime, live game): ${usable.length ? fmt(stat(usable)) : 'no recent completed play in this sample'}`);
 } else {
   console.log('  payload lag: not measurable (no completed play carried an endTime in this sample).');
 }
 
 console.log('  cadences in the app: alert scan 250 ms (balanced) / 1000 ms (quiet) · status sweep 125 ms');
+console.log('  reminder: this probe measures the network path; the API still serves max-age=10 cached payloads.');
 process.exit(failures ? 1 : 0);
