@@ -28,7 +28,8 @@
       <span class="brand-sub">scoreboard · play-by-play</span>
     </div>
     <a class="btn btn-feed" href="reviews.html" title="Live replay review feed for every game">🚨 Replay Feed</a>
-    <a class="btn btn-ghost" href="scoring.html" title="Persistent official-scorer pending rulings and scoring changes log">✍️ Scoring Log</a>
+    <a class="btn btn-ghost" href="scoring.html" title="Separate persistent log of official-scorer pending rulings and scoring changes">📒 Official Scoring Log</a>
+    <a class="btn btn-ghost" href="findings.html" title="Verification hub: every finding, by category, with its official source">✔ Findings</a>
     <a class="btn btn-ghost" href="flagged.html" title="Verification log and unverified items">⚑ Flagged</a>
     <div class="date-nav">
       <button class="btn btn-ghost" onclick="Scoreboard.prevDay()" title="Previous day">←</button>
@@ -40,6 +41,32 @@
   </header>
 
   <div id="banner" class="banner"></div>
+
+  <!-- Landing dashboard: one row per category, each linking a page that lists the
+       entries in a table with an official source per row. Collapsed after the
+       first visit so the live scoreboard stays the first thing on screen. -->
+  <details id="dashboard" class="dashboard" open>
+    <summary>📊 Dashboard — everything on this site, by category</summary>
+    <div class="dash-grid">
+      <a class="dash-card" href="reviews.html">
+        <span class="dash-title">🚨 Replay Feed</span>
+        <span class="dash-desc">Live manager challenges, umpire reviews, boundary calls, ABS pitch challenges and official-scorer rulings across every game on the slate.</span>
+      </a>
+      <a class="dash-card" href="scoring.html">
+        <span class="dash-title">📒 Official Scoring Log</span>
+        <span class="dash-desc">Separate, persistent log of pending official-scorer rulings and scoring changes, with the exact official wording before and after and the official event time.</span>
+      </a>
+      <a class="dash-card" href="findings.html">
+        <span class="dash-title">✔ Findings &amp; Tables</span>
+        <span class="dash-desc">Every verification finding and data table, organised by category, each row carrying the official source link used to check it.</span>
+      </a>
+      <a class="dash-card" href="flagged.html">
+        <span class="dash-title">⚑ Flagged for Review</span>
+        <span class="dash-desc">Unverified values and irregularities, left blank on purpose, with the official link so each can be reviewed by hand.</span>
+      </a>
+    </div>
+  </details>
+
   <nav id="tabs" class="tabs" aria-label="Filter games"></nav>
 
   <main id="game-list" class="game-list"></main>
@@ -52,12 +79,14 @@
       (<a href="https://statsapi.mlb.com" target="_blank" rel="noopener">statsapi.mlb.com</a>) —
       the same feeds that power <a href="https://www.mlb.com" target="_blank" rel="noopener">MLB.com</a> Gameday.
       Not affiliated with MLB or MLB Advanced Media.
+      <a href="findings.html">✔ Findings</a> ·
       <a href="flagged.html">⚑ Flagged for Review</a>
     </p>
   </footer>
 
   <script src="assets/js/api.js"></script>
   <script src="assets/js/ui.js"></script>
+  <script src="assets/js/official.js"></script>
   <script src="assets/js/reviews.js"></script>
   <script src="assets/js/feed-log.js"></script>
   <script src="assets/js/scoreboard.js"></script>

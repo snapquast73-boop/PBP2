@@ -649,8 +649,12 @@
 
       return '<div class="' + cls + '">' +
         '<div class="review-head">' +
-          '<span class="review-type">' + UI.esc(r.typeLabel) + (r.reason ? ': ' + UI.esc(r.reason) : '') + '</span>' +
+          '<span class="review-type">' + UI.esc(r.typeLabel) +
+            (r.officialWording ? ': ' + UI.esc(r.officialWording.replace(/^(Manager challenge|Umpire review|Player challenge|Umpire Challenge): /, '')) : '') +
+            '</span>' +
           '<span>' + UI.esc(r.inningLabel) + '</span>' +
+          (r.eventTimeIso ? '<span class="event-time" title="Official MLB instant of the reviewed event">Event ' +
+            UI.esc(new Date(r.eventTimeIso).toISOString().slice(0, 19).replace('T', ' ') + ' UTC') + '</span>' : '') +
           (r.challengerSide !== 'unknown'
             ? '<span>Challenged by ' + UI.esc(r.challenger) + (r.challengerRole ? ' (' + UI.esc(r.challengerRole) + ')' : '') + '</span>'
             : '') +
@@ -666,7 +670,7 @@
           : '') +
         (r.runsAtRiskCount
           ? '<div class="feed-chips">' + UI.chip('⚠️ ' + r.runsAtRiskCount + ' run(s) at risk', 'chip-danger',
-              'Official payload credits these scoring movements to the reviewed event') + '</div>'
+              'Official play-by-play credits these scoring movements to the reviewed event') + '</div>'
           : '') +
         tracker +
         (r.irregularity ? '<div class="feed-irregular">' + UI.esc(r.irregularity) + '</div>' : '') +

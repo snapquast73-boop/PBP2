@@ -1509,6 +1509,17 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
       </tbody>
     </table>
 
+    <h2 id="pbp2-alert-trackers-90f895b4">18. Alert trackers, official event time, official game state &amp; separate official-scoring log (session <code>arena-90f895b4</code>, 2026-12-09)</h2>
+    <p style="color:var(--muted);font-size:13px;max-width:900px">
+      Items <code>S-1…S-9</code> below came from the live replay-feed notes: raw payload text in the
+      event trackers, the “before-review score was not observed” note appearing as tracker text, the
+      alert clock showing the retrieval time instead of the event time, latency, the alert sound, and
+      the separate official-scoring pending/changes log. Each row links the official endpoint the
+      finding was checked against. <strong>Unverified means unverified</strong> — no value was filled
+      in. Full evidence: <a href="audit/session-90f895b4-verification-2026-12-09.md">audit/session-90f895b4-verification-2026-12-09.md</a> ·
+      <a href="docs/latency.md">docs/latency.md</a>.
+    </p>
+
     <h2 id="pbp2-audit-bd815b0d">17. Targeted live-readiness fixes &amp; independent verification pass (session <code>bd815b0d</code>, 2026-12-07)</h2>
     <p style="color:var(--muted);font-size:13px">
       Independent line-by-line review of all 4 core HTML pages, all 8 <code>assets/js/*.js</code> modules,
@@ -1629,6 +1640,7 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
           <td class="status-flag">Flagged — needs review</td>
         </tr>
         <tr>
+AD
           <td>PBP2-014</td>
           <td class="wrap">Exact review/ruling timestamp is absent for play-level review details (<code>823088:66:p:MC</code>)</td>
           <td class="wrap">MLB's official response gives play start time 2026-09-10T22:38:53.691Z and play end time 2026-09-10T22:40:35.578Z; its play-level review details are <code>MC</code>, not overturned, not in progress, <code>challengeTeamId: 140</code>. The review details contain no separate timestamp.</td>
@@ -1636,9 +1648,85 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
           <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,playEvents,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">Official MLB StatsAPI 823088 playByPlay</a> · <a href="audit/replay-feed-event-time-ordering-2026-12-09.md">event-time audit</a></td>
           <td class="status-flag">Flagged — needs review</td>
         </tr>
+          <td>S-1</td>
+          <td class="wrap">End-to-end alert latency compared with mlb.com Gameday</td>
+          <td class="wrap">Session <code>arena-90f895b4</code> (2026-12-09) reworked the polling plan: 125 ms slate sweep carrying the official review counters, 250 ms per-live-game <code>playByPlay</code>, counter request only while a game is live, best-effort <code>304</code> revalidation. <strong>No latency figure is published</strong> because the 2026 season is over and no live game could be observed.</td>
+          <td class="wrap">Unverified — to be measured on the next live game day (off-season on 2026-12-09; the site itself reports the most recent date with games as 2026-10-28). Do not treat any timing claim as measured.</td>
+          <td class="wrap"><a href="docs/latency.md">docs/latency.md</a> · <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-08-26&amp;hydrate=review" target="_blank" rel="noopener">schedule?hydrate=review</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>S-2</td>
+          <td class="wrap">Conditional GET (<code>If-None-Match</code> / <code>If-Modified-Since</code> → <code>304</code>)</td>
+          <td class="wrap">A browser can only send <code>If-None-Match</code> if it can <em>read</em> the <code>ETag</code>, which requires <code>Access-Control-Expose-Headers</code>. MLB does not document that header on StatsAPI, and it could not be checked from this sandbox (no outbound network / no live game traffic).</td>
+          <td class="wrap">Implemented as fail-open: with no readable validator the request is a plain <code>GET</code> and the page behaves exactly as before. The <code>304</code> fast path is <strong>unverified</strong>.</td>
+          <td class="wrap"><a href="assets/js/api.js">assets/js/api.js</a> (<code>validatorHeaders</code>) · <a href="docs/latency.md">docs/latency.md</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>S-3</td>
+          <td class="wrap">Raindrop alert cue — subjective pleasantness, ~2.6 s</td>
+          <td class="wrap">Synthesised with Web Audio (two-voice water-drop plinks over a low-passed rain bed, peak gain 0.16). A test can prove an audible envelope is scheduled; it cannot judge whether it is pleasant to hear all season.</td>
+          <td class="wrap">Unverified subjectively — listen with the <strong>🔔 Test sound</strong> button on the Replay Feed (works whether alerts are on or off).</td>
+          <td class="wrap"><a href="reviews.html">reviews.html</a> (<code>playRaindrop</code>) · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test R6/R6b</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>S-4</td>
+          <td class="wrap">Scoring changes can only be detected if the pre-change wording was observed</td>
+          <td class="wrap">The StatsAPI payload carries no scoring-change marker and no change-history endpoint, so a change is detected by diffing consecutive observations of <code>result.eventType</code> / <code>result.isOut</code> / <code>count.outs</code>. If the site first loads after the change, the earlier wording is unknowable from StatsAPI.</td>
+          <td class="wrap">Rows say so explicitly (<code>—</code> with a “no earlier wording was observed” title) instead of inventing an initial call. Official change log for manual review: <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">mlb.com scoring changes</a>.</td>
+          <td class="wrap"><a href="scoring.html">scoring.html</a> · <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">mlb.com/official-information/scoring-changes</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>S-5</td>
+          <td class="wrap">Timestamp used for <code>os_ruling_pending_prior</code> (base-running event) rows</td>
+          <td class="wrap">Pending rows are logged with the plate appearance's official <code>about.startTime</code>. For <code>os_ruling_pending_prior</code> (which MLB marks <code>baseRunningEvent: true</code>) the ruling can refer to an earlier play in the same sequence.</td>
+          <td class="wrap">The official instant is displayed verbatim and never recomputed. Treat the time as “when this at-bat was published”, not necessarily “when the ruled-on play happened”.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/eventTypes?fields=eventType,description,plateAppearance,baseRunningEvent" target="_blank" rel="noopener">eventTypes</a> · <a href="https://statsapi.mlb.com/api/v1/game/823015/playByPlay?fields=allPlays,about,startTime,endTime" target="_blank" rel="noopener">823015 about.startTime</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>S-6</td>
+          <td class="wrap">“Confirmed” vs “Stands” cannot be told apart from structured fields</td>
+          <td class="wrap">Carried over from §7: <code>reviewDetails</code> still publishes only a boolean <code>isOverturned</code>. The new <code>official.js</code> wording table did not change this.</td>
+          <td class="wrap">The app reports <code>Stands</code> / <code>Overturned</code> and shows MLB's own prose (“call on the field was confirmed / upheld”) when the payload includes it.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,result,reviewDetails,isOverturned,inProgress,reviewType" target="_blank" rel="noopener">823088 reviewDetails</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>S-7</td>
+          <td class="wrap">Raw <code>reviewDetails</code> dumps reported in the live trackers (e.g. <code>reviewType MC · inProgress false · isOverturned false · challengeTeamId 140</code>)</td>
+          <td class="wrap">The dump matches the real payload key set exactly; the same code/team pair exists on a real play: game <code>823088</code>, atBatIndex <code>66</code>, Top 9, <code>{"isOverturned":false,"inProgress":false,"reviewType":"MC","challengeTeamId":140}</code>.</td>
+          <td class="wrap">Fixed: rows render the registry's own wording (<code>Manager challenge: Force play</code>) and the raw object is kept as evidence only. Registry table re-verified 47/47 against the live API today.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,reviewDetails,reviewType,challengeTeamId,isOverturned,inProgress" target="_blank" rel="noopener">823088 playByPlay</a> · <a href="https://statsapi.mlb.com/api/v1/gameStatus" target="_blank" rel="noopener">gameStatus</a></td>
+          <td class="status-ok">Fixed &amp; regression-tested</td>
+        </tr>
+        <tr>
+          <td>S-8</td>
+          <td class="wrap">“Before-review score was not observed …” rendered as tracker text</td>
+          <td class="wrap">Provenance note, not an event value. It described this browser's first poll, which no official source can corroborate.</td>
+          <td class="wrap">Fixed: the score tracker shows <code>—</code> and the sentence is removed from the product entirely (it is not rendered as tracker text, a notes strip, or a stored-log entry). This row is the only place it is explained.</td>
+          <td class="wrap"><a href="reviews.html">reviews.html</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test R3</a></td>
+          <td class="status-ok">Fixed &amp; regression-tested</td>
+        </tr>
+        <tr>
+          <td>S-9</td>
+          <td class="wrap">Official event timestamp was missing from rows even though the API publishes it</td>
+          <td class="wrap">The feed's <code>fields=</code> projection did not request <code>startTime</code>/<code>endTime</code>/<code>playEvents.index</code>, and a projection strips anything unrequested, so the row fell back to the poll clock.</td>
+          <td class="wrap">Fixed and verified against the published payload (<code>823015</code> play 5: <code>about.startTime 23:53:37.565Z</code>, pitch 2 <code>23:54:54.015Z</code>, venue zone <code>America/Chicago</code>). Rows now show the official second-level clock plus the ballpark's local time.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823015/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,playEvents,index,isPitch,pitchNumber,startTime,endTime" target="_blank" rel="noopener">823015 playByPlay</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823015/feed/live?fields=gameData,venue,id,name,timeZone" target="_blank" rel="noopener">823015 venue.timeZone</a></td>
+          <td class="status-ok">Fixed &amp; regression-tested</td>
+        </tr>
       </tbody>
     </table>
     <p style="color:var(--muted);font-size:13px">
+      §16 alert-tracker / latency / scoring-log items (<code>S-1…S-9</code>) verified 2026-12-09 by session
+      <code>arena-90f895b4</code> — full evidence in <a href="audit/session-90f895b4-verification-2026-12-09.md">audit/session-90f895b4-verification-2026-12-09.md</a>
+      and <a href="docs/latency.md">docs/latency.md</a>: <code>npm test</code> → 84 passed, 0 failed (14 new checks) ·
+      <code>node tests/run-all.mjs</code> → all PASS · <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
+      <code>/api/scoring-log</code> round-trip + isolation transcript in the audit.<br>
       Post-merge checks (session <code>bd815b0d</code>, 2026-12-07): <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
       <code>npm test</code> → 69 passed, 0 failed (incl. 5 new regression checks in §[14]) ·
       <code>node tests/run-all.mjs</code> → syntax OK · link-check OK · contract-check OK · 47/47 jsdom · 5/5 props provenance ·
