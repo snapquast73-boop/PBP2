@@ -107,7 +107,11 @@
       (per MLB's own log, changes are made by the Official Scorer, the Elias Sports Bureau, or after
       a player/club review —
       <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">mlb.com/official-information/scoring-changes</a>).
-      A change can only be tracked when its initial call was observed before the change landed;
+      Timing note: the StatsAPI serves responses with <code>Cache-Control: max-age=10</code>, so no
+      page can show a change faster than MLB publishes it; the 250 ms alert scan and 125 ms status
+      sweep only shorten the gap between publication and display, and the ⏱ Latency button measures
+      that round trip for real (it bypasses the browser cache). A change can only be tracked when
+      its initial call was observed before the change landed;
       finals are re-scanned for 30 minutes after they end (at most every 30 seconds) to catch
       rulings published after the game. Payload edits without a reclassification (description /
       RBI / score only) and plays that vanish from the payload are flagged as irregularities for

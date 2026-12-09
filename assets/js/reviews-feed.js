@@ -44,6 +44,7 @@
   var SCAN_MS = 250;
   var ALERT_SCAN_MS = 1000;
   var STATUS_SWEEP_MS = 125;
+  var SWEEP_HIDDEN_MS = 1000;
   var FETCH_CONCURRENCY = 6;
   var FINAL_GRACE_MS = 30 * 60 * 1000;
   var SOUND_COOLDOWN_MS = 1200;
@@ -606,9 +607,19 @@
     state.timers.scan = setTimeout(scan, delay);
   }
 
-  /* 125 ms official status sweep: catches a review the moment MLB flips it. */
+  /* 125 ms official status sweep: catches a review the moment MLB flips it.
+   *
+   * Honest note on what that buys: the StatsAPI serves these responses with
+   * Cache-Control max-age=10, so the payload itself is at most ~10 s old no
+   * matter how often we ask. Polling faster than that does not reach further
+   * back in time; it only shortens the wait between the API *publishing* a
+   * change and this page showing it (and, through the browser's HTTP cache,
+   * costs the host little). The measured figure for the rest of the path is the
+   * round trip from the ⏱ Latency probe. A hidden tab drops to a 1 s sweep, so
+   * a backgrounded window still catches a review quickly without holding a
+   * 125 ms loop open. */
   function sweep() {
-    if (document.hidden) return;
+    if (document.hidden) { scheduleSweep(SWEEP_HIDDEN_MS); return; }
     var sweepSeq = state.dateSeq;
     var sweepDate = state.date;
     if (!state.games.some(function (g) { return g.status && g.status.abstractGameState === 'Live'; })) return;
@@ -636,7 +647,13 @@
           }
         }
       });
-    }).catch(function () { /* the scan owns error reporting */ });
+    }).catch(function () { /* the scan owns error reporting */ })
+      .then(function () { scheduleSweep(STATUS_SWEEP_MS); });
+  }
+
+  function scheduleSweep(delay) {
+    clearTimeout(state.timers.sweep);
+    state.timers.sweep = setTimeout(sweep, delay);
   }
 
   /* ------------------------------------------------------------- latency probe
@@ -677,8 +694,11 @@
     if (btn) btn.disabled = true;
     statusLine('Measuring StatsAPI latency…', false);
 
+    /* noCache forces a real network round trip: StatsAPI responses carry
+     * Cache-Control max-age=10, so an ordinary poll may be answered locally.
+     * A latency figure from the browser cache would be a false number. */
     return timed(function () {
-      return MLB.playByPlay(pk, { fields: 'allPlays,about,startTime,endTime,isComplete', retries: 0 });
+      return MLB.playByPlay(pk, { fields: 'allPlays,about,startTime,endTime,isComplete', retries: 0, noCache: true });
     }).then(function (rtt) {
       var plays = Reviews.playsOf(rtt.value);
       var arrivedAt = Date.now();
@@ -688,21 +708,35 @@
         if (about.isComplete !== true || !about.endTime) return;
         var t = Date.parse(about.endTime);
         if (!isFinite(t)) return;
-        lags.push({ atBatIndex: about.atBatIndex, ms: Math.max(0, (state.lastScanAt || arrivedAt) - t) });
+        /* This response is when the API first reflected the play to us, so the
+         * honest lag is arrival minus the play's official end time — never the
+         * time of some earlier, unrelated scan. */
+        lags.push({ atBatIndex: about.atBatIndex, ms: Math.max(0, arrivedAt - t) });
       });
+      /* A lag figure only means something when the game is being played right
+       * now: on an archived game the same arithmetic would report hours. */
+      var live = state.games.some(function (g) {
+        return g.gamePk === pk && g.status && g.status.abstractGameState === 'Live';
+      });
+      var usable = lags.filter(function (l) { return l.ms <= 10 * 60 * 1000; });
       var result = {
         at: new Date().toISOString(),
         gamePk: pk,
+        liveGame: live,
         roundTripMs: Math.round(rtt.ms),
-        lagSamples: lags.map(function (l) { return l.ms; }),
-        lagMs: lags.length ? Math.round(lags.reduce(function (a, l) { return a + l.ms; }, 0) / lags.length) : null,
+        lagSamples: usable.map(function (l) { return l.ms; }),
+        lagMs: live && usable.length
+          ? Math.round(usable.reduce(function (a, l) { return a + l.ms; }, 0) / usable.length)
+          : null,
         scanMs: scanInterval(),
         sweepMs: STATUS_SWEEP_MS,
       };
       probe.last = result;
       state.latency = result;
-      var text = 'StatsAPI probe: round trip ' + result.roundTripMs + ' ms · payload lag ' +
-        (result.lagMs === null ? 'not measurable on this slate' : result.lagMs + ' ms (avg of ' + result.lagSamples.length + ' completed play(s))') +
+      var text = 'StatsAPI probe (cache bypassed): round trip ' + result.roundTripMs + ' ms · payload lag ' +
+        (result.lagMs === null
+          ? 'not measurable without a live game'
+          : result.lagMs + ' ms (avg of ' + result.lagSamples.length + ' completed play(s))') +
         ' · alert scan ' + result.scanMs + ' ms · status sweep ' + result.sweepMs + ' ms';
       statusLine(text, false);
       var out = $('latency-out');
@@ -1439,7 +1473,7 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) { scan(); }
+      if (!document.hidden) { scan(); scheduleSweep(0); }
     });
 
     Reviews.loadRegistry();
@@ -1454,7 +1488,7 @@
       scan();
     });
 
-    state.timers.sweep = setInterval(sweep, STATUS_SWEEP_MS);
+    scheduleSweep(STATUS_SWEEP_MS);
     state.timers.countdown = setInterval(updateChrome, 200);
   }
 

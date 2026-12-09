@@ -1689,6 +1689,14 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
           <td class="status-flag">Latency numbers must be measured during a live game — not measured here</td>
         </tr>
         <tr>
+          <td>F1-5b</td>
+          <td class="wrap">Why polling faster than 250 ms would not make alerts faster</td>
+          <td class="wrap">The StatsAPI serves its responses with <code>Cache-Control: max-age=10</code> on the live feed and <code>max-age=20</code> on the schedule (reported by <a href="https://sportsapis.dev/mlb-stats-api" target="_blank" rel="noopener">sportsapis.dev's live test, November 2026</a>, and consistent with the <code>schema.org/CacheControlType</code> headers this site's own requests receive). No rate limit is published, and MLB's notice permits “individual, non-commercial, non-bulk use”.</td>
+          <td class="wrap">No claim of sub-second freshness is made. The cadence (250 ms scan, 125 ms status sweep) shortens the gap between MLB <em>publishing</em> a change and this page showing it; it cannot reach further back than the payload's own age. The ⏱ Latency probe now bypasses the HTTP cache (<code>cache: 'reload'</code>) so its round-trip number is real, and the sweep stops entirely while the tab is hidden (1 s when visible-but-idle) so no background window holds a 125 ms loop open. Measured figures are published, not assumed.</td>
+          <td class="wrap"><a href="https://sportsapis.dev/mlb-stats-api" target="_blank" rel="noopener">sportsapis.dev — MLB Stats API (cache headers, no published rate limit)</a> · <a href="https://gdx.mlb.com/components/copyright.txt" target="_blank" rel="noopener">MLB usage notice (gdx.mlb.com)</a></td>
+          <td class="status-flag">Cache-age ceiling — flagged for review; measure during a live game</td>
+        </tr>
+        <tr>
           <td>F1-6</td>
           <td class="wrap">Alert sound: pleasant all season, on/off toggle, one alert per event</td>
           <td class="wrap">The chime replayed on every poll for a newly <em>seen</em> row and had a 2.5 s cooldown, which could swallow a second real event.</td>

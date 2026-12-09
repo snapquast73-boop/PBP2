@@ -456,7 +456,11 @@ GitHub Actions**.
   every 250ms, subtracts scan time from the next wait, fetches in-review games
   first, and only re-renders when a review event actually changes. Worst case
   on a full ~15-game slate that is ~60 playByPlay requests/s plus ~4 tiny
-  status sweeps/s (~68 req/s, single client, since the sweep went 250ms → 125ms)
+  status sweeps/s (~68 req/s, single client, since the sweep went 250ms → 125ms).
+  The API serves these responses with `Cache-Control: max-age=10` (live feed) /
+  `max-age=20` (schedule), so the browser cache absorbs most of that rate and no
+  cadence can show a change sooner than MLB publishes it; the sweep also stops
+  entirely while the tab is hidden. See F1-5b on `flagged.html`.
   — far below "thousands of requests per second", and the same cadence the page
   already used whenever any review was in flight. The 1s post-Final tier adds
   ~70 requests per finished game

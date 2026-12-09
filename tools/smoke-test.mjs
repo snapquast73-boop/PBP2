@@ -1568,7 +1568,12 @@ console.log('\n[15] F1 — ordering, event clock, tracker hygiene, latency probe
     assert(typeof out.scanMs === 'number' && out.scanMs === w.ReplayFeed.SCAN_MS,
       'probe must report the alert cadence it is using: ' + JSON.stringify(out));
     const line = text(doc.getElementById('status-line'));
-    assert(/StatsAPI probe: round trip \d+ ms/.test(line), 'probe result not shown in the status line: ' + line);
+    assert(/StatsAPI probe \(cache bypassed\): round trip \d+ ms/.test(line),
+      'probe result not shown in the status line: ' + line);
+    /* Archived games must never produce a bogus multi-hour "lag" figure. */
+    if (!out.liveGame) {
+      assert(out.lagMs === null, 'a non-live game must not report a payload lag: ' + JSON.stringify(out));
+    }
   });
 
   await check('F1 speed: Quiet mode slows the scan, never the status sweep', () => {
