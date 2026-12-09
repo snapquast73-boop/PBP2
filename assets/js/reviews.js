@@ -400,13 +400,24 @@
           }
         }
 
+        /* For a PA-ending ABS challenge the payload puts reviewDetails on the
+         * play block, but the reviewed event is a PITCH and that pitch carries
+         * its own startTime. Ordering such a review by the play's start time
+         * can place it minutes earlier than the pitch it is actually about, so
+         * the resolved pitch time wins and the play time is only the fallback. */
+        var timeIndex = playIndex;
+        if ((timeIndex === null || timeIndex === undefined) && info.isABS && absIndex !== null && absIndex !== undefined) {
+          timeIndex = absIndex;
+        }
+        var eventTime = officialEventTime(play, timeIndex) || officialEventTime(play, playIndex);
+
         out.push({
           id: key,
           gamePk: gamePk,
           atBatIndex: atBatIndex,
           playIndex: playIndex,
-          eventTime: officialEventTime(play, playIndex),
-          eventTimeLabel: officialEventTimeLabel(play, playIndex),
+          eventTime: eventTime,
+          eventTimeLabel: officialEventTimeLabel(play, timeIndex) || officialEventTimeLabel(play, playIndex),
           code: code,
           family: info.family,
           typeLabel: info.typeLabel,
@@ -420,7 +431,7 @@
            * A pitch-level review uses that pitch's own startTime (officialEventTime
            * already prefers it); a play-level review uses the play block's times.
            * `eventTimeSource` records which one, so the UI can say so honestly. */
-          eventTimeSource: (playIndex !== null && playIndex !== undefined && events[playIndex])
+          eventTimeSource: (timeIndex !== null && timeIndex !== undefined && events[timeIndex] && eventTime)
             ? 'pitch' : ((about.startTime || about.endTime) ? 'play' : null),
           eventEndTime: (playIndex !== null && playIndex !== undefined && events[playIndex] &&
             events[playIndex].endTime) || about.endTime || null,
@@ -468,7 +479,23 @@
 
       /* Play-level reviews (manager challenges, crew-chief/umpire reviews). */
       var pitchLevelReview = events.some(function (ev) { return !!(ev && ev.reviewDetails); });
-      if (play.reviewDetails) push(play.reviewDetails, null, playDesc);
+      /* One review can be published twice — on the pitch that was reviewed and
+       * again on the play block. Emitting both would show the same review twice
+       * and sound two alerts for one event, so a play-level entry is skipped
+       * when a pitch-level entry in the same at-bat already reports the same
+       * review code for the same challenging team. Different codes, or a
+       * different challenger, are kept: those are genuinely separate reviews. */
+      function alreadyReportedFromPitch(details) {
+        var code = String((details && details.reviewType) || '');
+        if (!code) return false;
+        return out.some(function (r) {
+          return r.gamePk === gamePk && r.atBatIndex === atBatIndex && r.playIndex !== null &&
+            String(r.code) === code && (r.challengingTeamId || null) === (details.challengeTeamId || null);
+        });
+      }
+      if (play.reviewDetails && !alreadyReportedFromPitch(play.reviewDetails)) {
+        push(play.reviewDetails, null, playDesc);
+      }
       else if (about.hasReview === true && !pitchLevelReview) {
         /* The play is flagged as reviewed but carries no reviewDetails block.
          * Report it honestly instead of guessing a type. */

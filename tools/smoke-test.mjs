@@ -940,6 +940,66 @@ console.log('\n[10] live-API shape & replay-audit regressions (1f908513 / RR-01.
       'PA-ending MJ should resolve final pitch count 0-2 -> 0-3, got ' + JSON.stringify(rows[1]));
   });
 
+  await check('F1 order: a review is timed by the reviewed event, and is never listed twice', () => {
+    const teams = { away: { id: 136 }, home: { id: 140 } };
+    /* A long plate appearance in the 7th starts at 21:50 and ends at 22:12.
+     * A pitch-level challenge in a later at-bat happens at 22:05 — BEFORE that
+     * play ended. The 22:05 challenge must sort as the newer event. */
+    const series = [
+      play(60, {
+        about: { atBatIndex: 60, inning: 7, halfInning: 'top', isTopInning: true, isComplete: true, hasReview: true,
+          startTime: '2026-09-10T21:50:00.000Z', endTime: '2026-09-10T22:12:00.000Z' },
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MA', challengeTeamId: 136 },
+      }),
+      play(61, {
+        about: { atBatIndex: 61, inning: 8, halfInning: 'bottom', isTopInning: false, isComplete: true,
+          startTime: '2026-09-10T22:04:00.000Z', endTime: '2026-09-10T22:06:00.000Z' },
+        playEvents: [{ index: 0, isPitch: true, startTime: '2026-09-10T22:05:00.000Z',
+          reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 } }],
+      }),
+    ];
+    const out = w.Reviews.extractReviews(series, { gamePk: 823088, teams }).slice()
+      .sort((a, b) => Date.parse(b.eventTime) - Date.parse(a.eventTime));
+    assert(out[0].eventTime === '2026-09-10T22:05:00.000Z', 'newest event first: ' + out.map((r) => r.eventTime).join(', '));
+    assert(out[0].atBatIndex === 61, 'the 22:05 pitch challenge must outrank the 21:50 play that ended at 22:12');
+
+    /* Same review published on the pitch AND on the play block = one entry. */
+    const dup = w.Reviews.extractReviews([play(62, {
+      about: { atBatIndex: 62, inning: 8, halfInning: 'top', isTopInning: true, isComplete: true,
+        startTime: '2026-09-10T22:20:00.000Z', endTime: '2026-09-10T22:22:00.000Z' },
+      reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 },
+      playEvents: [{ index: 0, isPitch: true, startTime: '2026-09-10T22:21:00.000Z',
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 } }],
+    })], { gamePk: 823088, teams });
+    assert(dup.length === 1, 'a review published at both levels must appear once, got ' + dup.length);
+    assert(dup[0].eventTime === '2026-09-10T22:21:00.000Z', 'the kept entry must carry the reviewed pitch time');
+
+    /* Two genuinely different reviews in one at-bat are both kept. */
+    const two = w.Reviews.extractReviews([play(63, {
+      about: { atBatIndex: 63, inning: 8, halfInning: 'top', isTopInning: true, isComplete: true,
+        startTime: '2026-09-10T22:30:00.000Z', endTime: '2026-09-10T22:33:00.000Z' },
+      reviewDetails: { isOverturned: true, inProgress: false, reviewType: 'MC', challengeTeamId: 136 },
+      playEvents: [{ index: 0, isPitch: true, startTime: '2026-09-10T22:31:00.000Z',
+        reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 140 } }],
+    })], { gamePk: 823088, teams });
+    assert(two.length === 2, 'different review codes are separate reviews, got ' + two.length);
+
+    /* A PA-ending ABS challenge is timed by the reviewed PITCH, not the PA start. */
+    const paAbs = w.Reviews.extractReviews([play(64, {
+      about: { atBatIndex: 64, inning: 9, halfInning: 'bottom', isTopInning: false, isComplete: true, hasReview: true,
+        startTime: '2026-09-10T22:40:00.000Z', endTime: '2026-09-10T22:47:00.000Z' },
+      reviewDetails: { isOverturned: false, inProgress: false, reviewType: 'MJ', challengeTeamId: 142 },
+      playEvents: [
+        { index: 0, isPitch: true, pitchNumber: 1, count: { balls: 0, strikes: 1, outs: 2 }, details: {} },
+        { index: 1, isPitch: true, pitchNumber: 2, startTime: '2026-09-10T22:46:30.000Z',
+          count: { balls: 0, strikes: 3, outs: 2 }, details: {} },
+      ],
+    })], { gamePk: 823088, teams });
+    assert(paAbs[0].eventTime === '2026-09-10T22:46:30.000Z',
+      'PA-ending ABS must be timed by the reviewed pitch, got ' + paAbs[0].eventTime + ' (' + paAbs[0].eventTimeSource + ')');
+    assert(paAbs[0].eventTimeSource === 'pitch', 'the time source must say the reviewed pitch');
+  });
+
   dom.window.close();
 
   /* RR-01, RR-03, RR-04 on reviews.html */
