@@ -984,3 +984,25 @@ same thing, and its PR #24 merged after PR #23. Nothing was lost and nothing was
 - **Verification performed:** `npm install --no-save jsdom`; `npm test` (64 passed, 0 failed); `node tests/run-all.mjs` (47 jsdom render checks plus syntax, local link, and contract checks all passed); `node tools/restoration-check.mjs` (all checks passed, including local server endpoints and prevention of `.git` exposure). Deterministic fixture content and field sources are documented in [`docs/verification-report.md`](docs/verification-report.md) and [`docs/statsapi-field-map.md`](docs/statsapi-field-map.md).
 - **Irregularities:** this was an incomplete blank PBP2 shell, so the full source project replaced the placeholder README. MLB API behavior is inherently live and can change; the project's `flagged.html` publishes items needing review instead of fabricating values. First `npm test` attempt failed because jsdom was not installed; after following the documented install command, the full suite passed. `npm ci` in this environment did not make jsdom importable, so use the documented `npm install --no-save jsdom` for local tests.
 - **Publication:** copied project is ready for pull request and Pages integration. No other session claims were present in the PBP2 board at claim time.
+
+---
+
+# Session `arena/edbd8366-pbp2` — Live Feed Event-Time, Latency, Alert-Sound & Scoring-Log Pass (`2026-12-09`)
+
+- **Session ID:** `edbd8366` — branch fixed by Arena to `arena/edbd8366-pbp2`, branched from `main` @ [`95455b8`](https://github.com/snapquast73-boop/PBP2/commit/95455b85621794e7057b8a7871620588694ebbbe) (merge of PR #14).
+- **Stale-claim check (`2026-12-09`):** the PBP2 board has no unclaimed or in-progress items; every earlier PBP2 section is `done` (PRs #1/#2 copy, PR #14 audit `bd815b0d`). No open branches on `origin` besides this one. Claiming the items below now.
+
+## Task Board (`arena/edbd8366-pbp2`)
+
+| Task ID | Task Description | Status | Owning Session | File Scope | Official Source |
+| --- | --- | --- | --- | --- | --- |
+| `E-1` | Remove technical bloat from event trackers (`Official payload: reviewType MC · inProgress false · isOverturned false · challengeTeamId 140`) and the `Before-review score was not observed for …` note | in progress | `edbd8366` | `assets/js/game.js`, `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `assets/css/style.css` | [game.js](https://github.com/snapquast73-boop/PBP2/blob/95455b85621794e7057b8a7871620588694ebbbe/assets/js/game.js) · [reviews-feed.js](https://github.com/snapquast73-boop/PBP2/blob/95455b85621794e7057b8a7871620588694ebbbe/assets/js/reviews-feed.js) |
+| `E-2` | Show the **official event time** (not retrieval time) on every feed row; stable newest-first ordering that never re-sorts a row on a refresh | in progress | `edbd8366` | `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `assets/js/feed-log.js`, `assets/js/game.js` | [`game/823109/playByPlay` about.startTime/endTime](https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,hasReview,result,eventType) |
+| `E-3` | Latency pass: fastest official feed for PBP + review/challenge/pending/scoring-change detection | in progress | `edbd8366` | `assets/js/api.js`, `assets/js/reviews-feed.js` | [`feed/live`](https://statsapi.mlb.com/api/v1.1/game/823109/feed/live) · [`playByPlay`](https://statsapi.mlb.com/api/v1/game/823109/playByPlay) |
+| `E-4` | Alert sound: pleasant ~3 s raindrop, on/off toggle with a test button, one chime per alerted feed event | in progress | `edbd8366` | `assets/js/reviews-feed.js`, `reviews.html` | uploaded `reviews.html` button title (`aef1a74c`) |
+| `E-5` | Second-level before/after official game state (score, count, outs, pitcher, batter, bases, inning) captured at the second for every alert | in progress | `edbd8366` | `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `assets/js/feed-log.js` | [`game/823109/playByPlay`](https://statsapi.mlb.com/api/v1/game/823109/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,count,balls,strikes,outs,matchup,batter,pitcher,result,awayScore,homeScore) |
+| `E-6` | Separate **persistent** Official Scoring Pending / Scoring Changes log, independent of the alert feed | in progress | `edbd8366` | `scoring.html` (new), `assets/js/scoring-log.js` (new), `assets/js/feed-log.js`, `assets/css/style.css`, nav in `index.html`/`reviews.html`/`game.html`/`flagged.html` | [`/api/v1/eventTypes`](https://statsapi.mlb.com/api/v1/eventTypes) |
+| `E-7` | Verification tables + Flagged-for-Review entries for every new claim, with official links; blank where unconfirmed | in progress | `edbd8366` | `flagged.html`, `docs/verification-report.md`, `docs/statsapi-field-map.md` | as cited per row |
+| `E-8` | Integration: tests green, PR → `main`, merge, confirm Pages deploy, record here | in progress | `edbd8366` | `COORDINATION.md` | — |
+
+**Scopes not touched by this session:** `assets/js/props.js`, `assets/js/scoreboard.js`, `tools/restoration-check.mjs`. No other PBP2 session holds a claim; anything found in one of those files is logged here as a request instead of edited.
