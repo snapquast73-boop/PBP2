@@ -54,7 +54,7 @@
       <p>
         <strong>Live-readiness &amp; audit pass (session <code>bd815b0d</code>, 2026-12-07):</strong>
         jump to <a href="#pbp2-audit-bd815b0d"><strong>§17. Targeted live-readiness fixes &amp; table-link audit</strong></a>
-        for fixes resolving <code>PBP2-001</code>…<code>PBP2-014</code> (including timestamp sorting, legacy tracker-note cleanup, and the flagged review-timestamp limitation).
+        for fixes resolving <code>PBP2-001</code>…<code>PBP2-014</code> (including timestamp sorting, legacy tracker-note cleanup, and the flagged review-timestamp limitation), plus items <code>PBP2-015</code>…<code>PBP2-017</code> (session <code>4f4caef0</code>) and <code>PBP2-018</code> (verified <code>diffPatch</code> delta-feed latency follow-up).
       </p>
     </div>
 
@@ -1645,7 +1645,15 @@ AD
           <td class="wrap">Exact review/ruling timestamp is absent for play-level review details (<code>823088:66:p:MC</code>)</td>
           <td class="wrap">MLB's official response gives play start time 2026-09-10T22:38:53.691Z and play end time 2026-09-10T22:40:35.578Z; its play-level review details are <code>MC</code>, not overturned, not in progress, <code>challengeTeamId: 140</code>. The review details contain no separate timestamp.</td>
           <td class="wrap">The feed now sorts on official event/play timestamps and labels this record's time <strong>Play end</strong>. This is the official containing-play end time, not a verified exact review instant. Exact challenge/ruling time remains unverified; do not infer it from retrieval time.</td>
-          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,playEvents,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">Official MLB StatsAPI 823088 playByPlay</a> · <a href="audit/replay-feed-event-time-ordering-2026-12-09.md">event-time audit</a></td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,playEvents,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">Official MLB StatsAPI 823088 playByPlay</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/timestamps" target="_blank" rel="noopener">feed/live/timestamps (2026-09-10_224025 → 224320)</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/diffPatch?startTimecode=20260910_224025" target="_blank" rel="noopener">diffPatch adding MC reviewDetails at timecode 20260910_224035</a> · <a href="audit/replay-feed-event-time-ordering-2026-12-09.md">event-time audit</a></td>
+          <td class="status-flag">Flagged — needs review</td>
+        </tr>
+        <tr>
+          <td>PBP2-018</td>
+          <td class="wrap">Official RFC 6902 delta feed (<code>/feed/live/diffPatch</code>) verified but not used as the polling transport</td>
+          <td class="wrap">MLB publishes an official delta feed: <code>/api/v1.1/game/{pk}/feed/live/diffPatch?startTimecode=…</code> returns only the changed paths (verified live: one patch adding <code>reviewDetails {MC…}</code> at timecode <code>20260910_224035</code> for game 823088, 3 s after play end). The landed <code>metaData.timeStamp</code> 90-byte gate (PBP2-016) already skips redundant full downloads, but when a change is detected the site still re-fetches full <code>playByPlay</code>/<code>feed/live</code> projections instead of consuming the delta stream itself.</td>
+          <td class="wrap">Flagged as a latency follow-up, not implemented in this pass. <code>MLB.gameDiffPatch</code> is exposed in <code>api.js</code> for inspection; switching scan consumption to the delta stream would cut payload size further without changing the 250/125 ms cadence.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/diffPatch?startTimecode=20260910_224025" target="_blank" rel="noopener">Official diffPatch sample</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/timestamps" target="_blank" rel="noopener">Official timestamps sample</a> · <a href="docs/latency.md">docs/latency.md</a></td>
           <td class="status-flag">Flagged — needs review</td>
         </tr>
           <td>S-1</td>

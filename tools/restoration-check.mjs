@@ -64,9 +64,18 @@ try {
   ok(post.status === 200 && JSON.parse(post.body).ok === true, 'server: POST /api/feed-log');
   const get = await req('GET', '/api/feed-log?date=2024-06-01');
   ok(get.status === 200 && JSON.parse(get.body).date === '2024-06-01', 'server: GET /api/feed-log round-trip');
+  const scoringPayload = JSON.stringify({ v: 1, date: '2024-06-01', savedAt: Date.now(),
+    rows: [{ id: '824638:1:pending', category: 'os_pending', gamePk: 824638, eventTimeIso: '2024-06-01T20:00:00Z' }], clearedIds: [] });
+  const scoringPost = await req('POST', '/api/scoring-log', scoringPayload);
+  ok(scoringPost.status === 200 && JSON.parse(scoringPost.body).ok === true, 'server: POST /api/scoring-log');
+  const scoringGet = await req('GET', '/api/scoring-log?date=2024-06-01');
+  ok(scoringGet.status === 200 && JSON.parse(scoringGet.body).rows.length === 1,
+    'server: GET /api/scoring-log round-trip');
   for (const p of ['/', '/index.html', '/game.html', '/reviews.html', '/scoring.html', '/findings.html', '/flagged.html',
+                   '/scoring',
                    '/assets/css/style.css', '/assets/js/api.js', '/assets/js/game.js',
-                   '/assets/js/scoreboard.js', '/assets/js/reviews-feed.js', '/assets/js/official.js', '/assets/js/scoring-log.js']) {
+                   '/assets/js/scoreboard.js', '/assets/js/reviews-feed.js', '/assets/js/official.js',
+                   '/assets/js/scoring-log.js', '/assets/js/scoring-page.js']) {
     const res = await req('GET', p);
     ok(res.status === 200 && res.body.length > 0, `server: GET ${p} -> 200`);
   }
@@ -80,9 +89,11 @@ try {
   }));
   ok(zeroMergeA.status === 200 && zeroMergeB.status === 200 && JSON.parse(zeroMergeB.body).entriesCount === 2,
     'server: POST /api/feed-log preserves atBatIndex 0 distinct from empty');
-  // clean up the test artifact the POST wrote
+  // clean up the test artifacts the POSTs wrote
   fs.rmSync(path.join(ROOT, 'data', 'feed-log-2024-06-01.json'), { force: true });
   fs.rmSync(path.join(ROOT, 'data', 'feed-log-index.json'), { force: true });
+  fs.rmSync(path.join(ROOT, 'data', 'scoring-log', 'scoring-log-2024-06-01.json'), { force: true });
+  try { fs.rmdirSync(path.join(ROOT, 'data', 'scoring-log')); } catch { /* dir may hold other dates */ }
   try { fs.rmdirSync(path.join(ROOT, 'data')); } catch { /* data/ pre-existed */ }
 } catch (e) {
   ok(false, 'server contract: ' + e.message);

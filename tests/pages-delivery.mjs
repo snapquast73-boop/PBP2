@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const [root, project] = process.argv.slice(2);
 assert(root && project?.endsWith('/'), 'Supply a checkout and a project URL ending in /');
 const base = new URL(project);
-const pending = new Map([['', 'index.html'], ...['index.html', 'game.html', 'reviews.html', 'flagged.html', '404.html'].map(f => [f, f])]);
+const pending = new Map([['', 'index.html'], ...['index.html', 'game.html', 'reviews.html', 'scoring.html', 'flagged.html', '404.html'].map(f => [f, f])]);
 
 // This is a delivery check, not an external-link crawler. Follow local document
 // links and resources; fail if relative resolution escapes the project prefix.
