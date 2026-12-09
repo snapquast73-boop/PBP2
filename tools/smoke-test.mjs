@@ -1538,7 +1538,7 @@ console.log('\n[15] session arena-90f895b4: official wording/time, scoring log, 
     assert(/Force play/.test(html), 'official registry wording "Force play" (MC) missing from the row');
   });
 
-  await check('R3: an unobserved pre-ruling score is a blank value; the note lives in the flagged strip', () => {
+  await check('R3: an unobserved pre-ruling score is a blank value and the note is not product text', () => {
     const row = [...doc3.querySelectorAll('#feed-list .feed-row')]
       .find((el) => /Force play/.test(text(el)));
     assert(row, 'MC review row missing');
@@ -1546,9 +1546,16 @@ console.log('\n[15] session arena-90f895b4: official wording/time, scoring log, 
     const dds = [...row.querySelectorAll('.score-track dd')].map((d) => text(d));
     assert(dds.includes('—'), 'unobserved pre-ruling score is not a plain em dash: ' + JSON.stringify(dds));
     assert(!dds.some((t) => /not observed/i.test(t)), 'tracker still carries the note as a value');
+    /* The user asked for this sentence to be gone from the product: it is a
+     * provenance note about our own poll, and it is now removed from both the
+     * tracker and the stored log (see ingestLog, session arena-15109517) while
+     * the explanation lives on flagged.html §18/S-8 with the official links. */
     const flagged = text(doc3.getElementById('flagged-strip'));
-    assert(/before-review score was not observed/i.test(flagged),
-      'the provenance note was dropped instead of being moved to the flagged strip: ' + flagged.slice(0, 200));
+    assert(!/before-review score was not observed/i.test(flagged),
+      'the provenance note is still rendered in the flagged strip: ' + flagged.slice(0, 200));
+    const stored = JSON.stringify(dom3.window.ReplayFeed.state.irregularities || {});
+    assert(!/before-review score was not observed/i.test(stored),
+      'the legacy provenance note is still stored in the feed log');
   });
 
   const mcRow = () => [...doc3.querySelectorAll('#feed-list .feed-row')].find((el) => /Force play/.test(text(el)));

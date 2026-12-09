@@ -1706,7 +1706,7 @@ AD
           <td>S-8</td>
           <td class="wrap">“Before-review score was not observed …” rendered as tracker text</td>
           <td class="wrap">Provenance note, not an event value. It described this browser's first poll, which no official source can corroborate.</td>
-          <td class="wrap">Fixed: the score tracker shows <code>—</code> and the note moved to a bounded, collapsible notes strip below the feed (and stays on this page).</td>
+          <td class="wrap">Fixed: the score tracker shows <code>—</code> and the sentence is removed from the product entirely (it is not rendered as tracker text, a notes strip, or a stored-log entry). This row is the only place it is explained.</td>
           <td class="wrap"><a href="reviews.html">reviews.html</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test R3</a></td>
           <td class="status-ok">Fixed &amp; regression-tested</td>
         </tr>
@@ -1723,7 +1723,7 @@ AD
     <p style="color:var(--muted);font-size:13px">
       §16 alert-tracker / latency / scoring-log items (<code>S-1…S-9</code>) verified 2026-12-09 by session
       <code>arena-90f895b4</code> — full evidence in <a href="audit/session-90f895b4-verification-2026-12-09.md">audit/session-90f895b4-verification-2026-12-09.md</a>
-      and <a href="docs/latency.md">docs/latency.md</a>: <code>npm test</code> → 82 passed, 0 failed (13 new checks) ·
+      and <a href="docs/latency.md">docs/latency.md</a>: <code>npm test</code> → 84 passed, 0 failed (14 new checks) ·
       <code>node tests/run-all.mjs</code> → all PASS · <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
       <code>/api/scoring-log</code> round-trip + isolation transcript in the audit.<br>
       Post-merge checks (session <code>bd815b0d</code>, 2026-12-07): <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·

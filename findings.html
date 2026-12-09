@@ -59,7 +59,7 @@
           <tr>
             <td>S-8</td>
             <td>“Before-review score was not observed for …” shown as tracker text</td>
-            <td>Fixed — tracker shows <code>—</code>; the note moved to a collapsed notes strip and this site’s flagged page</td>
+            <td>Fixed — tracker shows <code>—</code> and the sentence is removed from the product; this page and <a href="flagged.html">flagged.html S-8</a> are where it is explained</td>
             <td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test R3</a></td>
           </tr>
           <tr>
@@ -195,7 +195,7 @@
       <table class="scoring-table">
         <thead><tr><th>Command</th><th>Result</th><th>Source</th></tr></thead>
         <tbody>
-          <tr><td><code>npm test</code> (jsdom, incl. 13 new checks)</td><td>82 passed, 0 failed</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">tools/smoke-test.mjs</a></td></tr>
+          <tr><td><code>npm test</code> (jsdom, incl. 14 new checks)</td><td>84 passed, 0 failed</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">tools/smoke-test.mjs</a></td></tr>
           <tr><td><code>node tests/run-all.mjs</code></td><td>syntax · link-check · contract-check · jsdom-render · props-provenance — all PASS</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs" target="_blank" rel="noopener">tests/run-all.mjs</a></td></tr>
           <tr><td><code>node tools/restoration-check.mjs</code></td><td>ALL CHECKS PASSED</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/restoration-check.mjs" target="_blank" rel="noopener">tools/restoration-check.mjs</a></td></tr>
           <tr><td><code>/api/scoring-log</code> server round-trip</td><td>PASS (isolation + pending→resolved transcript)</td><td><a href="audit/session-90f895b4-verification-2026-12-09.md">audit/session-90f895b4-verification-2026-12-09.md</a></td></tr>
