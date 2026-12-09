@@ -1019,6 +1019,26 @@ table.driver-table td.src-cell a:hover { color: var(--accent); }
   color: var(--muted);
 }
 
+/* Before/after official game-state capture (score · count · outs · players ·
+ * second-level stamps). Quiet by design so a row stays scannable. */
+.state-snap {
+  font-size: 12px;
+  color: var(--muted);
+  border-left: 3px solid var(--line, #2a2f3a);
+  padding-left: 8px;
+  margin-top: 4px;
+}
+.state-snap-label { font-weight: 600; color: var(--text, #e6e9ef); }
+.state-snap-official { opacity: 0.85; }
+.state-snap-wording {
+  font-size: 12px;
+  color: var(--muted);
+  border-left: 3px solid var(--line, #2a2f3a);
+  padding-left: 8px;
+  margin-top: 2px;
+  font-style: italic;
+}
+
 /* -------------------------------------------------------------- status line */
 .status-line {
   max-width: 1500px;

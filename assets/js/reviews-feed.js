@@ -26,7 +26,17 @@
   var STATUS_SWEEP_MS = 125;
   var FETCH_CONCURRENCY = 6;
   var FINAL_GRACE_MS = 30 * 60 * 1000;
-  var SOUND_COOLDOWN_MS = 2500;
+  /* The raindrop alert itself lasts ~3 s; a shorter cooldown would let a
+   * second alert start while the first is still audible. */
+  var SOUND_COOLDOWN_MS = 3500;
+
+  /* Lean schedule projection for the 250 ms feed scan: exactly the fields the
+   * feed reads (identity, status, teams, official review counters) — no
+   * probablePitcher/linescore/decisions hydrations. Verified against the live
+   * official endpoint (flagged.html §18, E-4). */
+  var FEED_SCHEDULE_FIELDS = 'dates,date,totalGames,games,gamePk,gameDate,officialDate,' +
+    'status,abstractGameState,codedGameState,detailedState,statusCode,reason,startTimeTBD,' +
+    'teams,away,home,team,id,name,review,hasChallenges,used,remaining';
 
   var PLAYBYPLAY_FIELDS = 'allPlays,about,atBatIndex,hasReview,isComplete,inning,halfInning,isTopInning,isScoringPlay,' +
     'result,eventType,description,isOut,rbi,awayScore,homeScore,count,balls,strikes,outs,matchup,batter,id,fullName,pitcher,' +
@@ -64,6 +74,10 @@
     notifyOn: false,
     lastChimeAt: 0,
     lastScanAt: 0,
+    /* False until the first full scan of the selected date completes: a first
+     * visit must not fire a chime for every event already in the payload —
+     * only reviews that are actively in progress alert during that scan. */
+    primed: false,
     timers: { scan: null, sweep: null, countdown: null },
     nextScanAt: 0,
     lastRenderSignature: '',
@@ -290,6 +304,38 @@
     });
   }
 
+  /* Official game-state snapshot for before/after capture (2026-12-09 note):
+   * score, pitch count, outs, batter, pitcher and the official play wording,
+   * each stamped to the second (client capture clock) alongside MLB's own
+   * event timestamp when the payload publishes one. Only official payload
+   * fields are copied — nothing inferred, absent fields stay absent. */
+  function captureState(source, phase, officialTime) {
+    if (!source) return null;
+    var batter = source.batter;
+    var pitcher = source.pitcher;
+    var score = (phase === 'after' && source.scoreAfter) ? source.scoreAfter : (source.score || null);
+    if (score && (typeof score.away !== 'number' || typeof score.home !== 'number')) score = null;
+    var count = (source.count && typeof source.count === 'object') ? source.count : null;
+    var outs = null;
+    if (count && typeof count.outs === 'number') outs = count.outs;
+    else if (typeof source.outs === 'number' && isFinite(source.outs)) outs = source.outs;
+    return {
+      /* Capture clock, truncated to the second (the user-visible stamp). */
+      at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+      /* MLB's own event/play timestamp for this record, when published. */
+      officialTime: officialTime || null,
+      score: score,
+      count: count && (typeof count.balls === 'number' || typeof count.strikes === 'number')
+        ? { balls: count.balls, strikes: count.strikes }
+        : null,
+      outs: outs,
+      batter: typeof batter === 'string' ? batter : ((batter && batter.name) || ''),
+      pitcher: typeof pitcher === 'string' ? pitcher : ((pitcher && pitcher.name) || ''),
+      inningLabel: source.inningLabel || '',
+      wording: source.playDescription || source.description || '',
+    };
+  }
+
   function ingestGame(result, expectedSeq, expectedDate) {
     if (expectedSeq !== undefined && expectedSeq !== state.dateSeq) return;
     if (expectedDate !== undefined && expectedDate !== state.date) return;
@@ -351,20 +397,35 @@
        * existing object, so flags like `warned` live there. */
       entry = state.entries.find(function (e) { return e.id === entry.id; }) || entry;
 
-      /* Uploaded reviews.html button title (aef1a74c L39): "a gentle raindrop
-       * chime for new challenges/reviews/boundary calls, official-scorer
-       * pending rulings and official scoring changes (not ABS), and the same
-       * chime whenever an active review could remove a run already on the
-       * scoreboard". */
-      if (isNew && !review.isABS) chime('review');
+      /* Before/after game-state capture: the first observation while the
+       * review is still open is the "before" state (call on field), the first
+       * observation after resolution is the "after" state. Persisted with the
+       * entry, so a refresh restores both. */
+      if (review.inProgress) {
+        if (!entry.stateBefore) entry.stateBefore = captureState(review, 'before', entry.eventTime);
+      } else if (!entry.stateAfter) {
+        entry.stateAfter = captureState(review, 'after', entry.eventTime);
+      }
+
+      /* Alert sound (2026-12-09 user note): every event kind that shows up in
+       * the alert feed chimes — challenges, reviews, boundary calls, ABS
+       * pitch challenges, official-scorer pending rulings and official scoring
+       * changes — plus the runs-at-risk condition below. Exception: the very
+       * first scan of a date only chimes reviews that are actively in
+       * progress, so opening the page over a finished slate never fires a
+       * barrage of alerts for events that already happened. */
+      if (isNew && (state.primed || review.inProgress)) chime('review');
       if (review.runsAtRiskCount > 0 && !entry.warned) {
         /* "whenever an active review could remove a run" — chime the moment
          * the condition first becomes visible (including mid-review), then
          * mark the entry so it never re-chimes. Restored rows are pre-marked
-         * in adoptLog (not observed live). */
+         * in adoptLog (not observed live). First-scan rows follow the same
+         * in-progress-only rule as the review chime. */
         entry.warned = true;
-        chime('risk');
-        notifyRunAtRisk(review, teams);
+        if (state.primed || review.inProgress) {
+          chime('risk');
+          notifyRunAtRisk(review, teams);
+        }
       }
     });
 
@@ -394,7 +455,40 @@
           family: 'pending',
         },
       });
-      if (isNewPending) chime('pending');
+      if (isNewPending && state.primed) chime('pending');
+      /* Before-state of the pending ruling, captured the moment it is seen. */
+      var pendingEntry = state.entries.find(function (e) { return e.id === row.id; });
+      if (pendingEntry && !pendingEntry.stateBefore) {
+        pendingEntry.stateBefore = captureState(row, 'before', pendingEntry.eventTime);
+      }
+    });
+
+    /* Pending ruling resolved: the payload no longer reports the pending event
+     * type for that at-bat. Capture the official after-state (score, count,
+     * outs, players, final wording) from the play itself — one shot per entry. */
+    var pendingNow = Object.create(null);
+    pending.forEach(function (p) { pendingNow[p.id] = true; });
+    state.entries.forEach(function (e) {
+      if (!e || e.kind !== 'pending' || e.gamePk !== game.gamePk || e.stateAfter) return;
+      if (pendingNow[e.id]) return;
+      var target = e.pending && Number(e.pending.atBatIndex);
+      if (!isFinite(target)) return;
+      var play = null;
+      for (var pi = 0; pi < plays.length; pi += 1) {
+        var about = plays[pi] && plays[pi].about;
+        if (about && Number(about.atBatIndex) === target) { play = plays[pi]; break; }
+      }
+      if (!play) return;
+      var finalDesc = (play.result && play.result.description) || '';
+      e.stateAfter = captureState({
+        score: Reviews.scoreOf(play, result.payload),
+        count: Reviews.countOf(play),
+        batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
+        pitcher: (play.matchup && play.matchup.pitcher && play.matchup.pitcher.fullName) || '',
+        inningLabel: e.pending.inningLabel || '',
+        description: finalDesc,
+        playDescription: finalDesc,
+      }, 'after', e.eventTime);
     });
 
     /* ---- official scoring changes */
@@ -427,7 +521,29 @@
           family: 'scoring',
         },
       });
-      if (isNewChange) chime('scoring');
+      if (isNewChange && state.primed) chime('scoring');
+      /* Before/after state for a scoring change comes straight from the
+       * official classification diff: initial call vs final ruling, with each
+       * side's score, outs, batter and exact official wording. */
+      var changeEntry = state.entries.find(function (x) { return x.id === game.gamePk + ':' + change.atBatIndex + ':scoring-change'; });
+      if (changeEntry && !changeEntry.stateBefore) {
+        changeEntry.stateBefore = captureState({
+          score: (typeof change.from.awayScore === 'number' && typeof change.from.homeScore === 'number')
+            ? { away: change.from.awayScore, home: change.from.homeScore } : null,
+          outs: change.from.outs,
+          batter: change.from.batter || '',
+          inningLabel: change.from.inningLabel || '',
+          description: change.from.description || '',
+        }, 'before', changeEntry.eventTime);
+        changeEntry.stateAfter = captureState({
+          score: change.scoreAfter || null,
+          outs: change.to.outs,
+          batter: change.to.batter || '',
+          inningLabel: change.to.inningLabel || '',
+          description: change.to.description || '',
+          scoreAfter: change.scoreAfter || null,
+        }, 'after', changeEntry.eventTime);
+      }
       if (state.log) {
         state.log.grace = state.log.grace || {};
         state.log.grace[game.gamePk] = Date.now();
@@ -477,7 +593,11 @@
     state.scanning = true;
     state.nextScanAt = Date.now() + SCAN_MS;
 
-    MLB.schedule(scanDate, { ttl: 0, retries: 0 })
+    /* Lean fields projection (FEED_SCHEDULE_FIELDS + hydrate=review): the scan
+     * only needs identity/status/teams/official counters, so the 250 ms poll
+     * carries a much smaller payload than the scoreboard's full hydration —
+     * less bytes on the wire every cycle (latency work, flagged §18 E-4). */
+    MLB.schedule(scanDate, { ttl: 0, retries: 0, hydrate: 'review', fields: FEED_SCHEDULE_FIELDS })
       .then(function (payload) {
         if (scanSeq !== state.dateSeq || scanDate !== state.date) return null;
         state.games = flattenGames(payload);
@@ -485,6 +605,7 @@
         var due = state.games.filter(function (g) { return shouldFetch(g, now); });
         state.scanError = null;
         if (!due.length) {
+          state.primed = true;
           updateChrome();
           renderIfChanged();
           return null;
@@ -496,6 +617,9 @@
           });
         }).then(function () {
           if (scanSeq !== state.dateSeq || scanDate !== state.date) return;
+          /* First full scan of this date is complete: from the next scan on,
+           * every newly observed event chimes normally. */
+          state.primed = true;
           persist(scanSeq, scanDate);
           renderIfChanged();
           updateChrome();
@@ -557,10 +681,19 @@
 
   var audioCtx = null;
 
-  function chime(reason) {
+  /* A gentle ~3-second synthesized raindrop alert, designed to be pleasant for
+   * all-day listening during a full season: six soft sine drops falling like
+   * rain over the first ~1.4 s, blooming into a warm three-note chime that
+   * decays over the remaining ~1.6 s. Pure WebAudio, no asset file.
+   *   chime(reason)          — normal alert (honours soundOn + cooldown)
+   *   chime(reason, {force:true}) — user-initiated test/preview: bypasses the
+   *        cooldown but still requires soundOn to be on (toggle preview turns
+   *        it on first, so a test always plays). */
+  function chime(reason, opts) {
     if (!state.soundOn) return;
+    var force = !!(opts && opts.force);
     var now = Date.now();
-    if (now - state.lastChimeAt < SOUND_COOLDOWN_MS) return;
+    if (!force && now - state.lastChimeAt < SOUND_COOLDOWN_MS) return;
     state.lastChimeAt = now;
     try {
       var Ctx = global.AudioContext || global.webkitAudioContext;
@@ -571,25 +704,27 @@
       var master = audioCtx.createGain();
       master.gain.value = 0.0001;
       master.connect(audioCtx.destination);
-      master.gain.exponentialRampToValueAtTime(0.22, t0 + 0.05);
-      master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+      master.gain.exponentialRampToValueAtTime(0.16, t0 + 0.04);
+      master.gain.setValueAtTime(0.16, t0 + 1.3);
+      master.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.0);
 
       var echo = audioCtx.createDelay(0.5);
-      echo.delayTime.value = 0.22;
+      echo.delayTime.value = 0.24;
       var echoGain = audioCtx.createGain();
-      echoGain.gain.value = 0.28;
+      echoGain.gain.value = 0.22;
       master.connect(echo);
       echo.connect(echoGain);
       echoGain.connect(audioCtx.destination);
 
-      function drop(at, freq, dur) {
+      /* One falling raindrop: short sine plink with a quick decay. */
+      function drop(at, freq, dur, level) {
         var osc = audioCtx.createOscillator();
         var gain = audioCtx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, at);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.9, at + dur);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.88, at + dur);
         gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.6, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(level, at + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
         osc.connect(gain);
         gain.connect(master);
@@ -597,11 +732,34 @@
         osc.stop(at + dur + 0.05);
       }
 
-      drop(t0 + 0.0, 1180, 0.18);
-      drop(t0 + 0.16, 880, 0.22);
-      drop(t0 + 0.34, 1320, 0.3);
-      drop(t0 + 0.52, 660, 0.7);
-      drop(t0 + 0.58, 990, 0.7);
+      /* Six soft drops over ~1.4 s — quiet, slightly descending, like rain. */
+      var rain = [
+        [0.00, 1180, 0.20, 0.34],
+        [0.22, 980, 0.22, 0.30],
+        [0.44, 1320, 0.20, 0.32],
+        [0.66, 860, 0.24, 0.28],
+        [0.88, 1120, 0.22, 0.30],
+        [1.10, 760, 0.30, 0.26],
+      ];
+      rain.forEach(function (d) { drop(t0 + d[0], d[1], d[2], d[3]); });
+
+      /* Warm three-note bloom with a long gentle decay (total ≈ 3 s). */
+      function bloom(at, freq, dur, level) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, at);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(level, at + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(at);
+        osc.stop(at + dur + 0.05);
+      }
+      bloom(t0 + 1.30, 660, 1.65, 0.30);
+      bloom(t0 + 1.45, 880, 1.50, 0.24);
+      bloom(t0 + 1.60, 990, 1.35, 0.20);
     } catch (e) { /* audio is a nicety, never a failure path */ }
   }
 
@@ -773,6 +931,48 @@
     return '<dt>' + UI.esc(label) + '</dt><dd>' + UI.esc(score.away) + '–' + UI.esc(score.home) + '</dd>';
   }
 
+  /* One before/after game-state line: official score, count, outs, inning,
+   * players and (when it differs from the row's current description) the exact
+   * official wording captured at that moment — all stamped to the second. */
+  function stateSnapHtml(label, snap, currentWording) {
+    if (!snap) return '';
+    var bits = [];
+    if (snap.score && typeof snap.score.away === 'number' && typeof snap.score.home === 'number') {
+      bits.push(snap.score.away + '–' + snap.score.home);
+    }
+    if (snap.count && typeof snap.count.balls === 'number' && typeof snap.count.strikes === 'number') {
+      bits.push('count ' + snap.count.balls + '-' + snap.count.strikes);
+    }
+    if (typeof snap.outs === 'number') bits.push(snap.outs + ' out' + (snap.outs === 1 ? '' : 's'));
+    if (snap.inningLabel) bits.push(snap.inningLabel);
+    var when = '';
+    if (snap.at) {
+      var d = new Date(snap.at);
+      if (!isNaN(d.getTime())) {
+        when = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+      }
+    }
+    var players = '';
+    if (snap.batter || snap.pitcher) {
+      players = (snap.batter || '—') + (snap.pitcher ? ' vs ' + snap.pitcher : '');
+    }
+    var html = '<div class="state-snap"><span class="state-snap-label">' + UI.esc(label) + '</span>' +
+      (when ? ' · <time datetime="' + UI.esc(snap.at) + '" title="Captured to the second (browser clock)">' +
+        UI.esc(when) + '</time>' : '') +
+      (snap.officialTime ? ' · <time class="state-snap-official" datetime="' + UI.esc(snap.officialTime) +
+        '" title="Official MLB event timestamp">' + UI.esc(snap.officialTime) + '</time>' : '') +
+      (bits.length ? ' · ' + UI.esc(bits.join(' · ')) : '') +
+      (players ? ' · ' + UI.esc(players) : '') +
+      '</div>';
+    /* Exact official wording — shown when it differs from the row's current
+     * description, so before/after wording changes are both visible without
+     * repeating the same sentence twice. */
+    if (snap.wording && snap.wording !== (currentWording || '')) {
+      html += '<div class="state-snap-wording">“' + UI.esc(snap.wording) + '”</div>';
+    }
+    return html;
+  }
+
   function eventTimeHtml(entry) {
     var milliseconds = eventTimeMs(entry);
     if (milliseconds === null) return '<time class="event-time unavailable">Event time unavailable</time>';
@@ -883,6 +1083,8 @@
         (r.description ? '<div class="feed-sub">' + UI.esc(r.description) + '</div>' : '') +
         absLine + changeHtml + pendingHtml +
         (trackerHtml ? trackerHtml : '') +
+        stateSnapHtml('State before', entry.stateBefore, r.description) +
+        stateSnapHtml('State after', entry.stateAfter, r.description) +
         (counterText ? '<div class="counter-note"' + (counterSummaryTitle ? ' title="' + UI.esc(counterSummaryTitle) + '"' : '') + '>' + UI.esc(counterText) + '</div>' : '') +
         (irregularity ? '<div class="feed-irregular">⚠️ ' + UI.esc(irregularity) + '</div>' : '') +
         '<div class="feed-chips">' + chips.join('') + '</div>' +
@@ -917,12 +1119,24 @@
   }
 
   function entriesSignature() {
-    return state.filter + '|' + state.games.length + '|' + (state.lastGameDate || '') + '|' + state.entries.map(function (e) {
+    /* Content-based render signature: re-render only when tracked data actually
+     * changed (never on polling alone), but include every field a row shows —
+     * entries, captured game-state snapshots, counter cache and flagged notes. */
+    var counters = Object.keys(state.counterCache).sort().map(function (pk) {
+      var c = state.counterCache[pk] || {};
+      return pk + ':' + JSON.stringify(c.manager || null) + '/' + JSON.stringify(c.abs || null);
+    }).join('|');
+    var notes = Object.keys(state.irregularities).sort().map(function (pk) {
+      return pk + ':' + (state.irregularities[pk] || []).join(';');
+    }).join('|');
+    return state.filter + '|' + state.games.length + '|' + (state.lastGameDate || '') + '|' +
+      'c:' + counters + '|n:' + notes + '|' + state.entries.map(function (e) {
       return [e.id, e.eventTime || '', e.review && e.review.outcome, e.review && e.review.inProgress,
         e.review && e.review.description || '', e.pending && e.pending.description || '',
         e.change && e.change.to && e.change.to.description || '',
         e.scoreTracker && e.scoreTracker.actual ? e.scoreTracker.actual.away + '-' + e.scoreTracker.actual.home : '',
-        e.scoreTracker && e.scoreTracker.before ? e.scoreTracker.before.away + '-' + e.scoreTracker.before.home : ''].join(':');
+        e.scoreTracker && e.scoreTracker.before ? e.scoreTracker.before.away + '-' + e.scoreTracker.before.home : '',
+        e.stateBefore ? e.stateBefore.at : '', e.stateAfter ? e.stateAfter.at : ''].join(':');
     }).join('|');
   }
 
@@ -1032,6 +1246,7 @@
     state.absFetchedRevCount = Object.create(null);
     state.lastGameDate = undefined;
     state.lookingForRecent = false;
+    state.primed = false;
     state.log = null;
     state.lastRenderSignature = '';
     syncNav();
@@ -1056,7 +1271,23 @@
       btn.textContent = state.soundOn ? '🔊 Sound On' : '🔇 Sound Off';
       btn.classList.toggle('btn-on', state.soundOn);
     }
-    if (state.soundOn) chime('preview');
+    if (state.soundOn) chime('preview', { force: true });
+  }
+
+  /* Dedicated test button: plays the alert on demand while sound is on, so the
+   * alert system can be verified without waiting for a live event. */
+  function testSound() {
+    if (!state.soundOn) {
+      /* Turn sound on first (and persist), then play — one click verifies. */
+      state.soundOn = true;
+      savePref('sound', true);
+      var btn = $('sound-toggle-btn');
+      if (btn) {
+        btn.textContent = '🔊 Sound On';
+        btn.classList.add('btn-on');
+      }
+    }
+    chime('test', { force: true });
   }
 
   function toggleNotify() {
@@ -1100,6 +1331,8 @@
     }
     var refreshBtn = $('refresh-btn');
     if (refreshBtn) refreshBtn.addEventListener('click', function () { scan(); });
+    var testSoundBtn = $('sound-test-btn');
+    if (testSoundBtn) testSoundBtn.addEventListener('click', testSound);
 
     var tabs = $('feed-tabs');
     if (tabs) {
@@ -1144,6 +1377,7 @@
     setDate: setDate,
     setFilter: setFilter,
     toggleSound: toggleSound,
+    testSound: testSound,
     toggleNotify: toggleNotify,
     scan: scan,
     state: state,
