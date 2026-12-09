@@ -997,3 +997,31 @@ same thing, and its PR #24 merged after PR #23. Nothing was lost and nothing was
 | Task | Status | Session | File scope | Notes |
 |---|---|---|---|---|
 | R1 Stabilize replay-feed order and distinguish MLB event time from observation time | needs review | `arena/15109517-pbp2` | `assets/js/reviews.js`, `assets/js/reviews-feed.js`, `COORDINATION.md` | `visibleEntries()` now sorts by MLB game chronology (inning/half/at-bat/event index), never polling `lastSeen`; rows display payload event time when present and explicitly say unavailable otherwise, alongside separate observed time. Source endpoint: [official MLB playByPlay API, game 824638](https://statsapi.mlb.com/api/v1/game/824638/playByPlay?fields=allPlays,about,playEvents,startTime,endTime,reviewDetails). Timestamp fields are passed through only when present; availability/semantic accuracy was not verified against an active game today and remains flagged for live-season review. Verification: `npm test` 69/69; `node tests/run-all.mjs` syntax, links, contract, render (47), props provenance all passed. PR [#15](https://github.com/snapquast73-boop/PBP2/pull/15) merged to main; Pages build for merge commit `004e358` succeeded (`built`) and Site checks passed (2026-12-09). |
+
+## Current PBP2 session claim — `arena/efe67108-pbp2` (2026-12-09)
+
+> **Branch note (`PBP2-002`):** Arena binds this session to fixed branch `arena/efe67108-pbp2`
+> (base `95455b8`, rebased onto `f7fa34c`), so commits and the PR live on this branch rather
+> than `session-efe67108/<task>` — the same documented deviation as F-001/PBP2-001.
+> Session ID: **`efe67108`**. This session read `COORDINATION.md` before starting and claims
+> only the rows below. Session `15109517`'s R1 (ordering + event-time display, PR #15, status
+> `needs review`) is **preserved as merged base** — not redone; where this session's tasks touch
+> R1's files they extend R1's work additively and both sides are kept on merge conflict.
+
+| Task | Status | Session | File scope | Notes / official source |
+|---|---|---|---|---|
+| `E1` Claim + coordination | in progress | `efe67108` | `COORDINATION.md` | this section; pushed before any other work |
+| `E2` Alert-feed ordering & timestamps (extend R1: wall-clock event time primary, game chronology tiebreak; pending/scoring rows must not sink; event time shown, observed time secondary) | in progress | `efe67108` | `assets/js/reviews-feed.js`, `assets/js/reviews.js` | extends R1 (PR #15) additively; sort key = official payload event timestamp when present else `firstSeen`, never `lastSeen` |
+| `E3` Tracker bloat removal (drop `Before-review score was not observed … (page opened after the ruling)` note incl. legacy persisted copies; no raw `reviewDetails`/payload dumps in rows) | in progress | `efe67108` | `assets/js/reviews-feed.js`, `assets/js/reviews.js` | user note; exact quoted string `Official payload: reviewType MC …` is an evidence gap (searched PBP2, LIVPBP, LIVPBP2 — flagged §18) |
+| `E4` Latency pass — lean schedule projection for the 250 ms feed scan, keep 125 ms status sweep, verify every poll path uses fields projections | in progress | `efe67108` | `assets/js/reviews-feed.js`, `assets/js/api.js` (if needed), `docs/` | fastest official endpoints: `statsapi.mlb.com` v1.1 `feed/live`, `/playByPlay`, `/schedule` lean |
+| `E5` Alert sound — pleasant ~3 s raindrop, toggle on/off (persists), chime for every event kind shown in the alert feed incl. ABS, first-scan suppression, testable preview | in progress | `efe67108` | `assets/js/reviews-feed.js`, `reviews.html`, `tools/smoke-test.mjs` | deviates from uploaded README "(not ABS)" per 2026-12-09 user note — deviation flagged §18 |
+| `E6` Official game-state before/after capture (score, count, outs, pitcher, batter, official wording) timestamped to the second, persisted through refresh | in progress | `efe67108` | `assets/js/reviews-feed.js`, `assets/js/reviews.js` | official fields only: `play.about.*`, `play.count`, `play.result.description`, `playEvents[].count` |
+| `E7` Official Scoring Log — separate persistent page (`scoring.html` + `assets/js/scoring-log.js`) for official-scorer pending rulings + scoring changes; own log keys; no sound/alert code loaded | in progress | `efe67108` | `scoring.html` (new), `assets/js/scoring-log.js` (new), `index.html`, `reviews.html`, `flagged.html` (nav only), `assets/css/style.css` (additive) | separate from the alert system per user note; survives refresh via localStorage |
+| `E8` Site organization — clean landing + category subpages, dashboard nav on every page, table-format content | in progress | `efe67108` | `index.html`, `reviews.html`, `scoring.html`, `flagged.html`, `game.html` (nav only), `README.md` | GitHub Pages site https://snapquast73-boop.github.io/PBP2/ |
+| `E9` Line-by-line verification vs official sources + `flagged.html` §18 (every row an `https://` source link; unverified left blank) | in progress | `efe67108` | `flagged.html` (append §18 only), `audit/efe67108-alert-updates-2026-12-09.md` (new) | sources: `statsapi.mlb.com` endpoints, `mlb.com` official docs |
+| `E10` Tests green + regression additions (ordering, note removal, chime rules, scoring page, links) | in progress | `efe67108` | `tools/smoke-test.mjs`, `tests/*` | `npm test`, `node tests/run-all.mjs`, `node tools/restoration-check.mjs` |
+| `E11` Integration — PR → `main`, merge without waiting, confirm CI + GitHub Pages, record PR/merge/Pages here | in progress | `efe67108` | `COORDINATION.md` | flagged items do not block merge; never merge a broken site |
+
+**Request log:** none yet. If session `15109517` (or any other) is still active and needs a change
+inside this session's scope, log it here instead of editing across scopes; merge conflicts are
+resolved keeping every session's work.
