@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MLB Live PBP — Findings &amp; Verified Tables</title>
+  <meta name="description" content="Verification hub for the MLB Live PBP site: every finding and data table, organised by category, with an official MLB StatsAPI (or first-party GitHub) link for every row. Unconfirmed values are left blank and flagged.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23fff' stroke='%23e03131' stroke-width='6'/%3E%3Cpath d='M50 4 A46 46 0 0 1 96 50 M50 96 A46 46 0 0 1 4 50 M4 50 A46 46 0 0 1 50 4 M96 50 A46 46 0 0 1 50 96' stroke='%23e03131' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="page-findings">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-ball">⚾</span>
+      <span>MLB Live PBP</span>
+      <span class="brand-sub">findings · verified tables</span>
+    </div>
+    <a class="btn btn-ghost" href="index.html">← Scoreboard</a>
+    <a class="btn btn-feed" href="reviews.html">🚨 Replay Feed</a>
+    <a class="btn btn-ghost" href="scoring.html">📒 Scoring Log</a>
+    <a class="btn btn-ghost" href="flagged.html">⚑ Flagged</a>
+  </header>
+
+  <main class="reviews-main">
+    <section class="panel">
+      <h1 style="margin-top:0">Findings &amp; verified tables</h1>
+      <p class="scoring-intro">
+        Every row below was checked against an official source on the date shown in its section
+        heading: <a href="https://statsapi.mlb.com" target="_blank" rel="noopener">statsapi.mlb.com</a>
+        for baseball data, <code>github.com</code> / <code>api.github.com</code> for repository and
+        deployment facts, and <a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">mlb.com</a>
+        for the official scoring-change policy. A value that could not be confirmed is left blank
+        and listed on <a href="flagged.html">Flagged for Review</a> — it is never inferred.
+      </p>
+      <p class="scoring-intro">
+        Categories: <a href="#cat-alerts">1 Alerts &amp; trackers</a> ·
+        <a href="#cat-time">2 Official event time</a> ·
+        <a href="#cat-state">3 Official game state</a> ·
+        <a href="#cat-latency">4 Latency &amp; polling</a> ·
+        <a href="#cat-scoring">5 Official scoring log</a> ·
+        <a href="#cat-sound">6 Alert sound</a> ·
+        <a href="#cat-registry">7 Official registries</a> ·
+        <a href="#cat-unverified">8 Unverified / flagged</a> ·
+        <a href="#cat-checks">9 Checks run</a>
+      </p>
+    </section>
+
+    <section class="panel" id="cat-alerts">
+      <h2>1. Alerts &amp; event trackers</h2>
+      <table class="scoring-table">
+        <thead><tr><th>ID</th><th>Finding</th><th>Status</th><th>Evidence (official source)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>S-7</td>
+            <td>Raw payload text reached the trackers: <code>reviewType MC · inProgress false · isOverturned false · challengeTeamId 140</code></td>
+            <td>Fixed — rows render the registry wording “Manager challenge: Force play”</td>
+            <td><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,reviewDetails,reviewType,challengeTeamId,isOverturned,inProgress" target="_blank" rel="noopener">823088 playByPlay</a> · <a href="https://statsapi.mlb.com/api/v1/gameStatus" target="_blank" rel="noopener">gameStatus</a></td>
+          </tr>
+          <tr>
+            <td>S-8</td>
+            <td>“Before-review score was not observed for …” shown as tracker text</td>
+            <td>Fixed — tracker shows <code>—</code> and the sentence is removed from the product; this page and <a href="flagged.html">flagged.html S-8</a> are where it is explained</td>
+            <td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test R3</a></td>
+          </tr>
+          <tr>
+            <td>R1</td>
+            <td>Events jumped up and down the feed because ordering used the visitor’s poll time</td>
+            <td>Fixed by session <code>arena-15109517</code> — order is inning → half → at-bat → event index (newest event at the top)</td>
+            <td><a href="https://github.com/snapquast73-boop/PBP2/pull/15" target="_blank" rel="noopener">PR #15</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-time">
+      <h2>2. Official event time</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Field</th><th>Where MLB publishes it</th><th>Confirmed value (fetched 2026-12-09)</th><th>Official source</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Plate-appearance instant</td>
+            <td><code>allPlays[].about.startTime</code> / <code>.endTime</code></td>
+            <td>game <code>823015</code> play 5 → <code>2026-08-26T23:53:37.565Z</code> → <code>23:56:07.174Z</code></td>
+            <td><a href="https://statsapi.mlb.com/api/v1/game/823015/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime" target="_blank" rel="noopener">823015 playByPlay</a></td>
+          </tr>
+          <tr>
+            <td>Reviewed pitch instant</td>
+            <td><code>playEvents[].startTime</code> / <code>.endTime</code></td>
+            <td>same play, pitch 2 → <code>2026-08-26T23:54:54.015Z</code></td>
+            <td><a href="https://statsapi.mlb.com/api/v1/game/823015/playByPlay?fields=allPlays,atBatIndex,playEvents,index,isPitch,pitchNumber,startTime,endTime" target="_blank" rel="noopener">823015 playEvents</a></td>
+          </tr>
+          <tr>
+            <td>Ballpark time zone</td>
+            <td><code>gameData.venue.timeZone.id</code></td>
+            <td>game <code>823015</code> (Busch Stadium) → <code>America/Chicago</code></td>
+            <td><a href="https://statsapi.mlb.com/api/v1.1/game/823015/feed/live?fields=gameData,venue,id,name,timeZone" target="_blank" rel="noopener">823015 venue</a></td>
+          </tr>
+          <tr>
+            <td>Root cause of the missing clock</td>
+            <td><code>fields=</code> projection strips unrequested fields</td>
+            <td>The feed did not request <code>startTime</code>/<code>endTime</code>/<code>playEvents.index</code>, so the row fell back to the poll clock. Now requested explicitly.</td>
+            <td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-state">
+      <h2>3. Official live game state</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Captured field</th><th>Official field</th><th>Confirmed value</th><th>Official source</th></tr></thead>
+        <tbody>
+          <tr><td>Score</td><td><code>liveData.linescore.teams.{away,home}.runs</code></td><td>game <code>823506</code> → away 3, home 9</td><td><a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=liveData,linescore,teams,away,home,runs,outs,balls,strikes,currentInning,currentInningOrdinal,inningState,offense,batter,pitcher,fullName" target="_blank" rel="noopener">823506 feed/live</a></td></tr>
+          <tr><td>Outs</td><td><code>liveData.linescore.outs</code></td><td><code>3</code></td><td><a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=liveData,linescore,outs" target="_blank" rel="noopener">823506 feed/live</a></td></tr>
+          <tr><td>Count</td><td><code>liveData.linescore.balls</code> / <code>.strikes</code></td><td><code>1</code> / <code>3</code></td><td><a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=liveData,linescore,balls,strikes" target="_blank" rel="noopener">823506 feed/live</a></td></tr>
+          <tr><td>Inning / half</td><td><code>currentInning</code>, <code>inningState</code>, <code>currentInningOrdinal</code></td><td><code>9</code> / <code>Top</code> / <code>9th</code></td><td><a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=liveData,linescore,currentInning,inningState,currentInningOrdinal" target="_blank" rel="noopener">823506 feed/live</a></td></tr>
+          <tr><td>Batter / pitcher</td><td><code>liveData.linescore.offense.batter</code> / <code>.pitcher</code></td><td><code>Nelson Velázquez</code> / <code>Enyel De Los Santos</code></td><td><a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=liveData,linescore,offense,batter,pitcher,fullName" target="_blank" rel="noopener">823506 feed/live</a></td></tr>
+          <tr><td>Pre-ruling state on a resolved review</td><td>only exists if the page saw the review open</td><td colspan="1">— <em>unverified today (no live game); left blank, never inferred</em></td><td><a href="flagged.html">flagged.html S-1</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-latency">
+      <h2>4. Latency &amp; polling</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Loop</th><th>Interval</th><th>Request</th><th>Why / source</th></tr></thead>
+        <tbody>
+          <tr><td>Slate sweep</td><td>125 ms</td><td><code>schedule?hydrate=review</code> (status + official manager counters)</td><td>The earliest official signal when MLB flips a game into a review state; also carries the counters, so no extra request. <a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-08-26&amp;hydrate=review&amp;fields=dates,date,games,gamePk,review,hasChallenges,away,home,used,remaining" target="_blank" rel="noopener">schedule</a></td></tr>
+          <tr><td>Game scan</td><td>250 ms per live game (≤6 concurrent)</td><td><code>/playByPlay</code></td><td><code>reviewDetails</code>, official instants, per-play classification. <a href="https://statsapi.mlb.com/api/v1/game/823506/playByPlay" target="_blank" rel="noopener">playByPlay</a></td></tr>
+          <tr><td>Counters</td><td>once per game, then per scan while live</td><td><code>feed/live?fields=gameData,…absChallenges…</code></td><td>ABS counters exist only here — <a href="https://statsapi.mlb.com/api/v1/game/823506/playByPlay?fields=absChallenges,review" target="_blank" rel="noopener">/playByPlay returns <code>{}</code></a> vs <a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=gameData,review,absChallenges" target="_blank" rel="noopener">feed/live returns the block</a></td></tr>
+          <tr><td>Conditional GET / 304</td><td>every repeat poll</td><td><code>If-None-Match</code></td><td><strong>Unverified</strong> (needs CORS-exposed validators MLB does not document); fails open to a plain GET. <a href="docs/latency.md">docs/latency.md</a></td></tr>
+          <tr><td>End-to-end latency vs Gameday</td><td>—</td><td>—</td><td><strong>Not measured</strong> — off-season on 2026-12-09; no figure published. <a href="flagged.html">flagged S-1</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-scoring">
+      <h2>5. Separate official scoring log</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Requirement</th><th>Implementation</th><th>Verified how</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>Pending official-scorer rulings</td><td><code>eventType os_ruling_pending_primary</code> / <code>_prior</code></td><td>Both codes confirmed with description “Official Scorer Ruling Pending”</td><td><a href="https://statsapi.mlb.com/api/v1/eventTypes?fields=eventType,description,plateAppearance,baseRunningEvent" target="_blank" rel="noopener">eventTypes</a></td></tr>
+          <tr><td>Scoring changes with before/after wording</td><td>diff of <code>result.eventType</code> / <code>result.isOut</code> / <code>count.outs</code> per completed at-bat</td><td>Test R8b: pending → resolved keeps the pending wording and adds the resolved wording</td><td><a href="scoring.html">scoring.html</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test §[15]</a></td></tr>
+          <tr><td>Persistent through a refresh</td><td><code>localStorage</code> <code>mlbp.scoringlog.&lt;date&gt;</code>, 14 dates, 800 rows</td><td>Pre-seeded log renders after reload (R8c)</td><td><a href="assets/js/scoring-log.js">scoring-log.js</a></td></tr>
+          <tr><td>Separate from the alert system</td><td>own namespace, own endpoints, own SSE channel, own server directory</td><td>R8 isolation assertions + server transcript (alert store untouched)</td><td><a href="audit/session-90f895b4-verification-2026-12-09.md">audit</a> · <a href="server.mjs">server.mjs</a></td></tr>
+          <tr><td>Source link on every row</td><td><code>sourceUrl</code> → <code>…/game/&lt;gamePk&gt;/playByPlay</code></td><td>R8c (DOM) + R8d (CSV)</td><td><a href="scoring.html">scoring.html</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-sound">
+      <h2>6. Alert sound</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Requirement</th><th>Implementation</th><th>Verified how</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>~3 s raindrop cue, pleasant for a full season</td><td>Web Audio synthesis: water-drop plinks (fundamental + soft fifth) over a low-passed rain bed, ≈2.6 s, peak 0.16</td><td>Envelope asserted (R6b); pleasantness is subjective → <a href="flagged.html">flagged S-3</a></td><td><a href="reviews.html">reviews.html</a></td></tr>
+          <tr><td>Toggle on/off to test the system</td><td><code>🔇/🔊 Sound</code> toggle + <code>🔔 Test sound</code> button (plays regardless of the toggle)</td><td>R6: status line reports the result; toggle stays off after a test</td><td><a href="reviews.html">reviews.html</a></td></tr>
+          <tr><td>Plays for every alert that reaches the feed</td><td>chime on new challenge / review / boundary / pending ruling / scoring change / runs-at-risk / pending→ruled</td><td>Existing G-3 checks + R8/R8b</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke-test</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-registry">
+      <h2>7. Official registries (re-checked 2026-12-09)</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Registry</th><th>Local table</th><th>Result</th><th>Official source</th></tr></thead>
+        <tbody>
+          <tr><td>Club IDs → abbreviations</td><td><code>assets/js/ui.js</code> <code>TEAM_ABBR</code></td><td>30/30 exact, no extras</td><td><a href="https://statsapi.mlb.com/api/v1/teams?sportId=1&amp;fields=teams,id,name,abbreviation,teamName" target="_blank" rel="noopener">teams</a></td></tr>
+          <tr><td>Review codes → wording</td><td><code>assets/js/official.js</code> <code>REVIEW_CODES</code></td><td>47/47 exact on both <code>detailedState</code> and <code>reason</code></td><td><a href="https://statsapi.mlb.com/api/v1/gameStatus" target="_blank" rel="noopener">gameStatus</a></td></tr>
+          <tr><td>Pending-ruling event types</td><td><code>PENDING_RULING_TYPES</code></td><td>Both codes + official description match</td><td><a href="https://statsapi.mlb.com/api/v1/eventTypes?fields=eventType,description,plateAppearance,baseRunningEvent" target="_blank" rel="noopener">eventTypes</a></td></tr>
+          <tr><td>Manager counters in the slate</td><td><code>STATUS_FIELDS</code></td><td><code>schedule?hydrate=review</code> = <code>feed/live</code> <code>gameData.review</code> (823506: away 1/0, home 1/0)</td><td><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-08-26&amp;hydrate=review" target="_blank" rel="noopener">schedule</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823506/feed/live?fields=gameData,review" target="_blank" rel="noopener">feed/live</a></td></tr>
+        </tbody>
+      </table>
+      <p class="scoring-intro">Earlier registry tables and the 15-game counter verification for 2026-08-26 are in <a href="audit/pbp2-line-by-line-audit-2026-12-07.md">the previous line-by-line audit</a>.</p>
+    </section>
+
+    <section class="panel" id="cat-unverified">
+      <h2>8. Unverified / flagged — left blank on purpose</h2>
+      <table class="scoring-table">
+        <thead><tr><th>ID</th><th>Item</th><th>Why blank</th><th>Review link</th></tr></thead>
+        <tbody>
+          <tr><td>S-1</td><td>Latency vs mlb.com Gameday</td><td>Off-season, no live game to measure</td><td><a href="flagged.html">flagged.html</a></td></tr>
+          <tr><td>S-2</td><td>Conditional-GET 304 path</td><td>Depends on undocumented CORS header exposure</td><td><a href="flagged.html">flagged.html</a></td></tr>
+          <tr><td>S-3</td><td>Subjective pleasantness of the cue</td><td>Cannot be judged by a test</td><td><a href="flagged.html">flagged.html</a></td></tr>
+          <tr><td>S-4</td><td>Initial call of a change first seen after it happened</td><td>StatsAPI has no change-history endpoint</td><td><a href="flagged.html">flagged.html</a></td></tr>
+          <tr><td>S-5</td><td>Instant of an <code>os_ruling_pending_prior</code> row</td><td>Uses the at-bat instant, shown verbatim</td><td><a href="flagged.html">flagged.html</a></td></tr>
+          <tr><td>S-6</td><td>“Confirmed” vs “Stands”</td><td>Payload has only boolean <code>isOverturned</code></td><td><a href="flagged.html">flagged.html</a></td></tr>
+          <tr><td>U-1</td><td>Club palette colours</td><td>Presentation only, not an official source</td><td><a href="flagged.html">flagged.html</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-checks">
+      <h2>9. Checks run before publishing</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Command</th><th>Result</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td><code>npm test</code> (jsdom, incl. 14 new checks)</td><td>84 passed, 0 failed</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">tools/smoke-test.mjs</a></td></tr>
+          <tr><td><code>node tests/run-all.mjs</code></td><td>syntax · link-check · contract-check · jsdom-render · props-provenance — all PASS</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs" target="_blank" rel="noopener">tests/run-all.mjs</a></td></tr>
+          <tr><td><code>node tools/restoration-check.mjs</code></td><td>ALL CHECKS PASSED</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/restoration-check.mjs" target="_blank" rel="noopener">tools/restoration-check.mjs</a></td></tr>
+          <tr><td><code>/api/scoring-log</code> server round-trip</td><td>PASS (isolation + pending→resolved transcript)</td><td><a href="audit/session-90f895b4-verification-2026-12-09.md">audit/session-90f895b4-verification-2026-12-09.md</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Unofficial fan project · data via the public MLB StatsAPI
+      (<a href="https://statsapi.mlb.com" target="_blank" rel="noopener">statsapi.mlb.com</a>).
+      Not affiliated with MLB or MLB Advanced Media.
+      Full evidence: <a href="audit/session-90f895b4-verification-2026-12-09.md">2026-12-09 audit</a> ·
+      <a href="flagged.html">⚑ Flagged for Review</a> · coordination: <a href="COORDINATION.md">COORDINATION.md</a>.
+    </p>
+  </footer>
+</body>
+</html>

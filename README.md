@@ -35,7 +35,8 @@
 > original (refresh cadence, the reduced hit-forecast drivers, the simplified review score tracker,
 > and every unverified item) are published on the
 > **[⚑ Flagged for Review](https://snapquast73-boop.github.io/PBP2/flagged.html)** page, with source
-> links. The text below is the original project documentation, unchanged apart from this note, the
+> links, and every verified finding is tabulated (with the official endpoint used for each row) on
+> **[✔ Findings](https://snapquast73-boop.github.io/PBP2/findings.html)**. The text below is the original project documentation, unchanged apart from this note, the
 > demo link, the file-tree entries that now exist, and the test commands in "Run it locally".
 
 > ### 🛑 **CHECKPOINT NOTICE: `v1.0.0-stable-checkpoint`** 🛑
@@ -312,6 +313,8 @@ for archived games the request is scoped to the feed's game season.
 ├── game.html                  # Game page (?gamePk=<id>)
 ├── reviews.html               # All-games Replay Feed (?date=YYYY-MM-DD; live review feed)
 ├── 404.html
+├── scoring.html               # 📒 Official Scoring Log — pending rulings + scoring changes (persistent, separate)
+├── findings.html              # ✔ Findings & verified tables — every finding, by category, one official link per row
 ├── flagged.html               # ⚑ Flagged for Review — irregularities + official source links
 ├── assets/
 │   ├── css/style.css          # Dark Gameday-style theme (responsive)

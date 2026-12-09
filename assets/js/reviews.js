@@ -92,6 +92,10 @@
       family === 'replay' ? 'Instant Replay Review' :
       'Review';
 
+    var Official = global.Official;
+    var official = (Official && Official.wording) ? Official.wording(clean) : null;
+    var officialWording = (official && official.short) || detailed || '';
+
     return {
       code: clean,
       family: family,
@@ -99,6 +103,10 @@
       typeLabel: typeLabel,
       reason: reason,
       detailedState: detailed,
+      /* The registry's own sentence for this code ("Manager challenge: Force
+       * play"). Rendered instead of dumping the raw reviewDetails fields. */
+      officialWording: officialWording,
+      officialSource: official ? official.source : 'none',
       isBoundary: !isABS && family !== 'manager' &&
         (BOUNDARY_REASONS.indexOf(reason) !== -1 || clean === 'NH'),
     };
@@ -239,17 +247,12 @@
   }
 
   /* MLB's play-by-play exposes event timestamps on playEvents and plate-
-   * appearance timestamps on about.
-   *
-   * Pitch-level reviews (ABS, or any review attached to one pitch) are ordered
-   * by THAT PITCH's own startTime.  Using the plate appearance's endTime here
-   * would place a challenge made on pitch 2/3,000 below a play that happened
-   * later in the same half-inning — the exact "rows jump around" symptom — so
-   * the event's own time always wins when the payload publishes it.
-   *
-   * Play-level reviews use the play's startTime (when the reviewed play
-   * happened); endTime remains the fallback when startTime is absent.  Never
-   * substitute the browser's retrieval/last-seen time. */
+   * appearance timestamps on about. A pitch-level review is timed by that
+   * pitch's own startTime; a play-level review by the play's startTime (when
+   * the reviewed play happened), with endTime only as a fallback — an endTime
+   * can be after a later event in the same half-inning and would sort the row
+   * below plays that came after it. Never substitute the browser's
+   * retrieval/last-seen time when an API timestamp is absent. */
   function officialEventTime(play, playIndex) {
     if (!play) return null;
     var events = play.playEvents || [];
@@ -279,45 +282,6 @@
       return name;
     }
     return 'Not specified in payload';
-  }
-
-  /* ---------------------------------------------------------- official details
-   * A compact, human-readable restatement of the structured `reviewDetails`
-   * object.  Everything in it is read straight from the payload (or from the
-   * gameStatus registry for the type code) — nothing is inferred.  If the
-   * payload omits a field the line says "not published", never a placeholder.
-   *
-   * This replaces ad-hoc inspection of the raw object (e.g. dumping
-   * "reviewType MC · inProgress false · isOverturned false · challengeTeamId
-   * 140" into a label) with one deliberate sentence, so the tracker shows
-   * official details rather than debug noise.
-   */
-  function officialDetails(review) {
-    if (!review || !review.reviewDetails) {
-      if (review && review.family === 'unknown') {
-        return 'Play flagged as reviewed, but the payload publishes no reviewDetails block — type and outcome unverified.';
-      }
-      return '';
-    }
-    var d = review.reviewDetails;
-    var bits = [];
-    var code = String(d.reviewType || '').toUpperCase();
-    if (code) {
-      var info = describe(code);
-      bits.push('Official code ' + code + (info.reason ? ' (' + info.reason + ')' : ''));
-    } else {
-      bits.push('Official code not published');
-    }
-    if (d.inProgress === true) bits.push('review in progress');
-    else if (d.isOverturned === true) bits.push('call overturned');
-    else if (d.isOverturned === false) bits.push('call stands');
-    else bits.push('outcome not published');
-    if (d.challengeTeamId) {
-      var side = review.challengerSide;
-      var team = side === 'away' || side === 'home' ? review.challenger : null;
-      bits.push('challenged by ' + (team || ('team id ' + d.challengeTeamId)));
-    }
-    return bits.join(' · ');
   }
 
   /* Official ABS challenger role (batter vs catcher/pitcher) derived strictly
@@ -400,41 +364,72 @@
           }
         }
 
-        /* For a PA-ending ABS challenge the payload puts reviewDetails on the
-         * play block, but the reviewed event is a PITCH and that pitch carries
-         * its own startTime. Ordering such a review by the play's start time
-         * can place it minutes earlier than the pitch it is actually about, so
-         * the resolved pitch time wins and the play time is only the fallback. */
+        /* Official event instant + the official state the payload publishes
+         * for the event itself (never the reader's clock, never a guess).
+         *
+         * A PA-ending ABS challenge carries reviewDetails on the play block,
+         * but the reviewed event is a PITCH: that pitch's own instant wins and
+         * the play block is only the fallback, otherwise the review could sort
+         * minutes earlier than the pitch it is actually about. */
         var timeIndex = playIndex;
-        if ((timeIndex === null || timeIndex === undefined) && info.isABS && absIndex !== null && absIndex !== undefined) {
+        if ((timeIndex === null || timeIndex === undefined) && info.isABS &&
+            absIndex !== null && absIndex !== undefined) {
           timeIndex = absIndex;
         }
-        var eventTime = officialEventTime(play, timeIndex) || officialEventTime(play, playIndex);
+        var reviewedEvent = (timeIndex !== null && timeIndex !== undefined && events[timeIndex])
+          ? events[timeIndex] : null;
+        var Official = global.Official;
+        var officialTime = (Official && Official.eventTime)
+          ? Official.eventTime(play, reviewedEvent)
+          : (about.startTime ? { iso: about.startTime, ms: Date.parse(about.startTime), raw: about.startTime } : null);
+        /* Outs credited for this event: the reviewed pitch's own count when the
+         * payload carries one, else the plate appearance's final count. */
+        var reviewedCount = reviewedEvent && reviewedEvent.count;
+        var playOuts = (reviewedCount && typeof reviewedCount.outs === 'number') ? reviewedCount.outs
+          : ((play.count && typeof play.count.outs === 'number') ? play.count.outs : null);
+        var eventState = {
+          outs: playOuts,
+          countAfter: null,
+          reviewedCall: (reviewedEvent && reviewedEvent.details && reviewedEvent.details.call
+            && reviewedEvent.details.call.description) || '',
+          reviewedEventDescription: (reviewedEvent && reviewedEvent.details
+            && reviewedEvent.details.description) || '',
+        };
+        var finalCount = countAfter(events, timeIndex === null || timeIndex === undefined
+          ? events.length - 1 : timeIndex);
+        if (finalCount) eventState.countAfter = finalCount;
 
         out.push({
           id: key,
           gamePk: gamePk,
           atBatIndex: atBatIndex,
           playIndex: playIndex,
-          eventTime: eventTime,
+          /* Official MLB instant of the reviewed event. `eventTime` is the
+           * raw payload string used for the row label; `eventTimeIso` is the
+           * normalised ISO instant used by the scoring log and state capture. */
+          eventTime: officialEventTime(play, timeIndex) || officialEventTime(play, playIndex),
           eventTimeLabel: officialEventTimeLabel(play, timeIndex) || officialEventTimeLabel(play, playIndex),
+          eventTimeIso: officialTime ? officialTime.iso : null,
+          /* Which official instant the row clock shows: a reviewed pitch's own
+           * time, or the reviewed play's. Recorded so the UI can say so. */
+          eventTimeSource: (timeIndex !== null && timeIndex !== undefined && events[timeIndex])
+            ? 'pitch' : ((about.startTime || about.endTime) ? 'play' : null),
+          eventState: eventState,
           code: code,
           family: info.family,
           typeLabel: info.typeLabel,
           reason: info.reason,
+          /* Official registry text and the official instant of the event.
+           * `rawReviewDetails` is kept for evidence only: it is a developer
+           * payload dump and is never rendered in the alert feed. */
+          officialWording: info.officialWording,
+          officialSource: info.officialSource,
+          rawReviewDetails: details,
           isABS: info.isABS,
           isBoundary: info.isBoundary,
           inning: inning,
           halfInning: halfInning,
           inningLabel: halfInningLabel(play),
-          /* MLB event time when present; never substitute polling/observation time.
-           * A pitch-level review uses that pitch's own startTime (officialEventTime
-           * already prefers it); a play-level review uses the play block's times.
-           * `eventTimeSource` records which one, so the UI can say so honestly. */
-          eventTimeSource: (timeIndex !== null && timeIndex !== undefined && events[timeIndex] && eventTime)
-            ? 'pitch' : ((about.startTime || about.endTime) ? 'play' : null),
-          eventEndTime: (playIndex !== null && playIndex !== undefined && events[playIndex] &&
-            events[playIndex].endTime) || about.endTime || null,
           eventIndex: eventIndex,
           battingSide: battingSide,
           batter: {
@@ -449,8 +444,6 @@
           challengerSide: side,
           challenger: challengerLabel(side, teams, gamePk),
           challengerRole: info.isABS ? absChallengerRole(play, eventDescription, playDesc, battingSide, side) : null,
-          /* Human-readable official details (see officialDetails above). */
-          officialDetails: '',
           inProgress: details.inProgress === true,
           isOverturned: typeof details.isOverturned === 'boolean' ? details.isOverturned : null,
           outcome: outcomeLabel(details),
@@ -467,7 +460,6 @@
           absCountAfter: absIndex === null ? null : countAfter(events, absIndex),
           reviewDetails: details,
         });
-        out[out.length - 1].officialDetails = officialDetails(out[out.length - 1]);
       }
 
       /* Pitch-level reviews (ABS pitch challenges live here). */
@@ -486,11 +478,11 @@
        * review code for the same challenging team. Different codes, or a
        * different challenger, are kept: those are genuinely separate reviews. */
       function alreadyReportedFromPitch(details) {
-        var code = String((details && details.reviewType) || '');
-        if (!code) return false;
+        var dupCode = String((details && details.reviewType) || '');
+        if (!dupCode) return false;
         return out.some(function (r) {
           return r.gamePk === gamePk && r.atBatIndex === atBatIndex && r.playIndex !== null &&
-            String(r.code) === code && (r.challengingTeamId || null) === (details.challengeTeamId || null);
+            String(r.code) === dupCode && (r.challengingTeamId || null) === (details.challengeTeamId || null);
         });
       }
       if (play.reviewDetails && !alreadyReportedFromPitch(play.reviewDetails)) {
@@ -539,11 +531,6 @@
             absCountBefore: null,
             absCountAfter: null,
             reviewDetails: null,
-            officialDetails: '',
-            eventTime: about.startTime || about.endTime || null,
-            eventTimeSource: (about.startTime || about.endTime) ? 'play' : null,
-            eventEndTime: about.endTime || null,
-            eventIndex: null,
             irregularity: 'Play flagged hasReview but the payload has no reviewDetails block — type and outcome are unverified.',
           });
         }
@@ -566,20 +553,28 @@
 
   function pendingRulings(plays, meta) {
     var rows = [];
+    var Official = global.Official;
     (plays || []).forEach(function (play) {
       if (!isPendingRuling(play)) return;
       var about = play.about || {};
       var res = play.result || {};
+      var officialTime = (Official && Official.eventTime) ? Official.eventTime(play, null) : null;
       rows.push({
         id: (meta && meta.gamePk) + ':' + about.atBatIndex + ':pending',
         gamePk: meta && meta.gamePk,
         atBatIndex: Number(about.atBatIndex),
         eventTime: officialEventTime(play, null),
         eventTimeLabel: officialEventTimeLabel(play, null),
+        /* Official instant of the at-bat whose ruling is pending. */
+        eventTimeIso: officialTime ? officialTime.iso : null,
+        eventState: {
+          outs: (play.count && typeof play.count.outs === 'number') ? play.count.outs : null,
+          countAfter: (play.count && typeof play.count.balls === 'number')
+            ? { balls: Number(play.count.balls), strikes: Number(play.count.strikes) } : null,
+          reviewedCall: '',
+          reviewedEventDescription: '',
+        },
         inningLabel: halfInningLabel(play),
-        inning: Number(about.inning) || null,
-        halfInning: about.halfInning || (about.isTopInning === false ? 'bottom' : 'top'),
-        eventTime: about.startTime || about.endTime || null,
         eventType: res.eventType,
         description: res.description || '',
         batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
@@ -618,11 +613,13 @@
       isHit: isHitEvent(res.eventType),
       errors: errors,
       inningLabel: halfInningLabel(play),
-      inning: Number(about.inning) || null,
-      halfInning: about.halfInning || (about.isTopInning === false ? 'bottom' : 'top'),
       eventTime: officialEventTime(play, null),
       eventTimeLabel: officialEventTimeLabel(play, null),
       batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
+      /* Official instant of this plate appearance, straight from `about`.
+       * Included in the snapshot so a diff can say WHEN the play happened;
+       * it is a stable field and never by itself a reason to report a change. */
+      eventTimeIso: (about.startTime ? new Date(about.startTime).toISOString() : null),
     };
   }
 
@@ -665,6 +662,9 @@
           batter: after.batter,
           eventTime: after.eventTime || null,
           eventTimeLabel: after.eventTimeLabel || '',
+          /* Official instant of the reclassified at-bat, carried from the
+           * play's own `about` block (see classificationOf). */
+          eventTimeIso: after.eventTimeIso || null,
           from: before,
           to: after,
           scoreAfter: { away: after.awayScore, home: after.homeScore },
@@ -829,7 +829,6 @@
     snapshotPlays: snapshotPlays,
     diffSnapshots: diffSnapshots,
     classificationOf: classificationOf,
-    officialDetails: officialDetails,
     managerCounters: managerCounters,
     absCounters: absCounters,
     counterRegression: counterRegression,
