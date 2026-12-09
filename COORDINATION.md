@@ -65,6 +65,7 @@ on upcoming game days is identical to the source.
 | P2 Adapt paths (`/PBP2/`) + copy notes | done | `arena-409ace60` | `package.json`, `404.html`, `tests/*`, `README.md`, `COORDINATION.md` | table above |
 | P3 Verify (link/contract/restoration/smoke/server) | done | `arena-409ace60` | — | results above |
 | P4 PR → `main`, merge, confirm Pages | done | `arena-409ace60` | repo root | PR #2 merged; Pages built and live-verified |
+| P5 Replay feed event-time ordering, concise event rows, and scoring-log boundary | in progress | `arena/e2215029-pbp2` | `assets/js/reviews.js`, `assets/js/reviews-feed.js`, `tools/smoke-test.mjs`, `README.md`, `COORDINATION.md` | Fix ordering by official event time; omit retrieval-time display and noisy missing-before-score notes. Existing task/worktree coordination is constrained to this current Arena branch. |
 
 PR: [#2](https://github.com/snapquast73-boop/PBP2/pull/2) (copy + `/PBP2/` path adaptations;
 merged after add/add conflict resolution against the parallel session's PR #1 — see the
