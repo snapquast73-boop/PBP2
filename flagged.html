@@ -1675,10 +1675,10 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
         <tr>
           <td>F1-4</td>
           <td class="wrap">“Before-review score was not observed for 823088:66:p:MC (page opened after the ruling)” appearing in the tracker</td>
-          <td class="wrap">This is a real audit note the feed records when it opens after a ruling; it was rendered inside the tracker row. The same game/at-bat as the bloat note, so both came from one row.</td>
-          <td class="wrap">The tracker row keeps only the honest value <em>— (not observed before ruling)</em> and a compact ⚑ marker. The full note is listed once in the new ⚑ Flagged-for-review panel below the feed, kept in the per-date log, and summarised here (regression test <em>F1 tracker hygiene</em>).</td>
+          <td class="wrap">This was a routine self-observation, not a data irregularity: it fired for every review first seen after its ruling, and it was rendered inside the tracker row. The same game/at-bat as the bloat note, so both came from one row.</td>
+          <td class="wrap"><strong>Final state (after merging main's 2026-12-09 build):</strong> the routine note is no longer recorded or displayed anywhere; a review first seen after its ruling simply shows no inferred <em>Before review</em> value, exactly as asked. Genuine audit notes (an official counter moving backwards, a play vanishing from the payload) are never recorded on tracker rows: they appear only in the ⚑ Flagged-for-review panel below the feed, in the per-date log, and here (regression test <em>F1 tracker hygiene</em>).</td>
           <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?atBatIndex=66&amp;fields=allPlays,atBatIndex,about,startTime,endTime,reviewDetails" target="_blank" rel="noopener">game/823088 playByPlay</a></td>
-          <td class="status-ok">Note retained, moved out of tracker</td>
+          <td class="status-ok">Removed from tracker and log (no baseline invented)</td>
         </tr>
         <tr>
           <td>F1-5</td>
