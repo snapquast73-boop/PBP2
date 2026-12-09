@@ -296,6 +296,25 @@
       });
   }
 
+  /* Lean per-game timeStamp probe (~90 B) for zero-waste change detection:
+   * GET /api/v1.1/game/{gamePk}/feed/live?fields=metaData,timeStamp,wait
+   * Verified 2026-12-09 on game 823088: returns `{"metaData":{"wait":10,"timeStamp":"20260910_224035"}}`
+   * and advances down to the second on every pitch, action, review, or scoring edit. */
+  function gameTimeStamp(gamePk, opts) {
+    opts = opts || {};
+    var fields = 'metaData,timeStamp,wait';
+    return getJSON(API_ROOT + '/v1.1/game/' + gamePk + '/feed/live?fields=' + encodeURIComponent(fields), {
+      signal: opts.signal, retries: 0,
+    });
+  }
+
+  /* Official RFC-6902 diffPatch endpoint when a prior `metaData.timeStamp` is known. */
+  function gameDiffPatch(gamePk, startTimecode, opts) {
+    opts = opts || {};
+    var url = API_ROOT + '/v1.1/game/' + gamePk + '/feed/live/diffPatch?startTimecode=' + encodeURIComponent(startTimecode);
+    return getJSON(url, { signal: opts.signal, retries: 0 });
+  }
+
   /* Lean per-game status projection for the game page's 125ms watcher (~150 B). */
   function gameStatusLean(gamePk, opts) {
     opts = opts || {};
@@ -448,6 +467,8 @@
     scheduleRange: scheduleRange,
     slateStatus: slateStatus,
     gameFeed: gameFeed,
+    gameTimeStamp: gameTimeStamp,
+    gameDiffPatch: gameDiffPatch,
     gameStatusLean: gameStatusLean,
     playByPlay: playByPlay,
     boxscore: boxscore,

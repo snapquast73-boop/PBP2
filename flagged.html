@@ -1732,6 +1732,46 @@ AD
       <code>server.mjs</code> HEAD 404 empty body + missing-<code>review</code> history merge verified.
     </p>
 
+    <h2>19. 90-byte <code>metaData.timeStamp</code> Poll Gate, Live <code>linescore</code> / Base-Occupancy Projections &amp; Multi-Review Plays (2026-12-09 · session <code>4f4caef0</code>)</h2>
+    <table class="verify">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Item</th>
+          <th>Observed / Verified Fact</th>
+          <th>Resolution / Boundary</th>
+          <th>Official Source</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>PBP2-015</td>
+          <td class="wrap"><code>COUNTERS_FIELDS</code> omitted <code>liveData.linescore</code> and <code>PLAYBYPLAY_FIELDS</code> omitted <code>postOnFirst/Second/Third</code> &amp; <code>additionalReviews</code></td>
+          <td class="wrap">In <code>reviews-feed.js</code>, <code>Official.snapshot(stateFeed)</code> reads <code>feed.liveData.linescore</code> (score, outs, balls-strikes, inning, offense), which was stripped by <code>COUNTERS_FIELDS</code>; <code>PLAYBYPLAY_FIELDS</code> also stripped <code>postOnFirst</code>, <code>postOnSecond</code>, <code>postOnThird</code>, and <code>additionalReviews</code>.</td>
+          <td class="wrap">Added those exact leaf fields to <code>COUNTERS_FIELDS</code> and <code>PLAYBYPLAY_FIELDS</code>, added base-occupancy capture to <code>Official.snapshot</code> and <code>Reviews.extractReviews</code>, and extracted <code>play.additionalReviews[]</code> when present.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay" target="_blank" rel="noopener">StatsAPI 823088 playByPlay</a> · <a href="audit/session-4f4caef0-audit-2026-12-09.md">session 4f4caef0 audit</a></td>
+          <td class="status-ok">Fixed &amp; regression-tested</td>
+        </tr>
+        <tr>
+          <td>PBP2-016</td>
+          <td class="wrap">90-byte <code>metaData.timeStamp</code> live poll gate + <code>MLB.gameDiffPatch</code> helper</td>
+          <td class="wrap"><code>GET /api/v1.1/game/823088/feed/live?fields=metaData,timeStamp,wait</code> returns <code>{"metaData":{"wait":10,"timeStamp":"20260910_224035"}}</code> (~90 bytes). While unchanged between pitches, re-downloading full <code>playByPlay</code> + <code>feed/live</code> is redundant.</td>
+          <td class="wrap">Added <code>MLB.gameTimeStamp</code> and <code>MLB.gameDiffPatch</code> in <code>api.js</code>, gated live scans in <code>reviews-feed.js</code> (while 125 ms <code>slateStatus</code> review transitions force an immediate bypass), and left live offseason latency blank (unmeasurable on <code>2026-12-09</code>).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live?fields=metaData,timeStamp,wait" target="_blank" rel="noopener">StatsAPI 823088 timeStamp</a> · <a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/diffPatch?startTimecode=20260910_224025" target="_blank" rel="noopener">StatsAPI 823088 diffPatch</a></td>
+          <td class="status-ok">Verified (offseason latency blank)</td>
+        </tr>
+        <tr>
+          <td>PBP2-017</td>
+          <td class="wrap">Multi-day post-game Elias Sports Bureau scoring changes when no browser/server is polling</td>
+          <td class="wrap">MLB publishes days-later club/player review scoring changes on <code>mlb.com/official-information/scoring-changes</code> and mutates <code>playByPlay</code> in place without a historical change array.</td>
+          <td class="wrap">Documented in <a href="audit/session-4f4caef0-audit-2026-12-09.md">audit/session-4f4caef0-audit-2026-12-09.md</a>; days-later changes that occur while no client or <code>server.mjs</code> instance is observing remain unverified from StatsAPI alone.</td>
+          <td class="wrap"><a href="https://www.mlb.com/official-information/scoring-changes" target="_blank" rel="noopener">MLB Official Scoring Changes</a></td>
+          <td class="status-flag">Flagged — multi-day post-game gap</td>
+        </tr>
+      </tbody>
+    </table>
+
   </main>
 
   <footer class="site-footer">
