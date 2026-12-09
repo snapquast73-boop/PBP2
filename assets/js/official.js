@@ -173,6 +173,23 @@
 
   function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
 
+  /* Official live base occupancy from `liveData.linescore.offense` or
+   * `liveData.plays.currentPlay.matchup.postOnFirst/Second/Third` (never guessed). */
+  function basesOfOffense(offense) {
+    if (!offense || typeof offense !== 'object') return null;
+    var hasField = ('first' in offense) || ('second' in offense) || ('third' in offense) ||
+      ('postOnFirst' in offense) || ('postOnSecond' in offense) || ('postOnThird' in offense);
+    if (!hasField) return null;
+    var f = offense.first || offense.postOnFirst || null;
+    var s = offense.second || offense.postOnSecond || null;
+    var t = offense.third || offense.postOnThird || null;
+    return {
+      first: (f && f.fullName) || '',
+      second: (s && s.fullName) || '',
+      third: (t && t.fullName) || ''
+    };
+  }
+
   /* The official state of the game when this payload was read. Every value is
    * copied from the payload or left null. */
   function snapshot(feed) {
@@ -182,6 +199,7 @@
     var teams = gd.teams || {};
     var lsTeams = ls.teams || {};
     var offense = ls.offense || (live.currentPlay && live.currentPlay.matchup) || {};
+    var bases = basesOfOffense(offense);
     var awayRuns = (lsTeams.away && typeof lsTeams.away.runs === 'number') ? lsTeams.away.runs
       : ((teams.away && teams.away.score !== undefined) ? teams.away.score : null);
     var homeRuns = (lsTeams.home && typeof lsTeams.home.runs === 'number') ? lsTeams.home.runs
@@ -196,6 +214,7 @@
       score: { away: typeof awayRuns === 'number' ? awayRuns : null, home: typeof homeRuns === 'number' ? homeRuns : null },
       outs: num(ls.outs),
       count: { balls: num(ls.balls), strikes: num(ls.strikes) },
+      bases: bases,
       inning: num(ls.currentInning),
       inningState: ls.inningState || '',
       inningOrdinal: ls.currentInningOrdinal || '',
@@ -235,6 +254,13 @@
     if (snap.outs !== null) bits.push(snap.outs + ' out' + (snap.outs === 1 ? '' : 's'));
     if (snap.count && snap.count.balls !== null && snap.count.strikes !== null) {
       bits.push(snap.count.balls + '-' + snap.count.strikes);
+    }
+    if (snap.bases) {
+      var occ = [];
+      if (snap.bases.first) occ.push('1B ' + snap.bases.first);
+      if (snap.bases.second) occ.push('2B ' + snap.bases.second);
+      if (snap.bases.third) occ.push('3B ' + snap.bases.third);
+      bits.push(occ.length ? occ.join(', ') : 'bases empty');
     }
     if (snap.pitcher) bits.push('P ' + snap.pitcher);
     if (snap.batter) bits.push('AB ' + snap.batter);

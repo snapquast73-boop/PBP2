@@ -385,9 +385,17 @@
         var reviewedCount = reviewedEvent && reviewedEvent.count;
         var playOuts = (reviewedCount && typeof reviewedCount.outs === 'number') ? reviewedCount.outs
           : ((play.count && typeof play.count.outs === 'number') ? play.count.outs : null);
+        var mup = play.matchup || {};
+        var hasPostBases = ('postOnFirst' in mup) || ('postOnSecond' in mup) || ('postOnThird' in mup);
+        var postBases = hasPostBases ? {
+          first: (mup.postOnFirst && mup.postOnFirst.fullName) || '',
+          second: (mup.postOnSecond && mup.postOnSecond.fullName) || '',
+          third: (mup.postOnThird && mup.postOnThird.fullName) || '',
+        } : null;
         var eventState = {
           outs: playOuts,
           countAfter: null,
+          basesAfter: postBases,
           reviewedCall: (reviewedEvent && reviewedEvent.details && reviewedEvent.details.call
             && reviewedEvent.details.call.description) || '',
           reviewedEventDescription: (reviewedEvent && reviewedEvent.details
@@ -463,10 +471,15 @@
         push(details, index, ev.details && ev.details.description);
       });
 
-      /* Play-level reviews (manager challenges, crew-chief/umpire reviews). */
+      /* Play-level reviews (manager challenges, crew-chief/umpire reviews, and
+       * multi-review plays exposing `additionalReviews[]`). */
       var pitchLevelReview = events.some(function (ev) { return !!(ev && ev.reviewDetails); });
       if (play.reviewDetails) push(play.reviewDetails, null, playDesc);
-      else if (about.hasReview === true && !pitchLevelReview) {
+      if (Array.isArray(play.additionalReviews)) {
+        play.additionalReviews.forEach(function (extra, extraIdx) {
+          if (extra) push(extra, play.reviewDetails ? ('extra' + extraIdx) : null, playDesc);
+        });
+      } else if (!play.reviewDetails && about.hasReview === true && !pitchLevelReview) {
         /* The play is flagged as reviewed but carries no reviewDetails block.
          * Report it honestly instead of guessing a type. */
         var key = gamePk + ':' + atBatIndex + ':p:';

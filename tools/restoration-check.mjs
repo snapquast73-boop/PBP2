@@ -19,7 +19,7 @@ let failures = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS' : 'FAIL') + ' ' + msg); if (!cond) failures += 1; };
 
 // 1. local references
-const pages = ['index.html', 'game.html', 'reviews.html', 'scoring.html', '404.html', 'flagged.html'];
+const pages = ['index.html', 'game.html', 'reviews.html', 'scoring.html', 'findings.html', '404.html', 'flagged.html'];
 const refs = new Set();
 for (const page of pages) {
   const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
@@ -64,9 +64,9 @@ try {
   ok(post.status === 200 && JSON.parse(post.body).ok === true, 'server: POST /api/feed-log');
   const get = await req('GET', '/api/feed-log?date=2024-06-01');
   ok(get.status === 200 && JSON.parse(get.body).date === '2024-06-01', 'server: GET /api/feed-log round-trip');
-  for (const p of ['/', '/index.html', '/game.html', '/reviews.html', '/scoring.html', '/flagged.html',
+  for (const p of ['/', '/index.html', '/game.html', '/reviews.html', '/scoring.html', '/findings.html', '/flagged.html',
                    '/assets/css/style.css', '/assets/js/api.js', '/assets/js/game.js',
-                   '/assets/js/scoreboard.js', '/assets/js/reviews-feed.js', '/assets/js/scoring-log.js']) {
+                   '/assets/js/scoreboard.js', '/assets/js/reviews-feed.js', '/assets/js/official.js', '/assets/js/scoring-log.js']) {
     const res = await req('GET', p);
     ok(res.status === 200 && res.body.length > 0, `server: GET ${p} -> 200`);
   }

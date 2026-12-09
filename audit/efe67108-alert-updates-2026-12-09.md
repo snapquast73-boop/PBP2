@@ -28,11 +28,11 @@ fixtures copied verbatim from official StatsAPI responses (2026-11-20); smoke su
 | `E2` Ordering & timestamps | Sort key = official event timestamp, else `firstSeen`, never `lastSeen`; rows show the official event time, observed time secondary (built on R1's `eventTimeCell`) | smoke [15] `E-2` (timestamped rows first, untimestamped follow) + pre-existing “Newest official event” check |
 | `E3` Tracker bloat / legacy note | Raw `reviewDetails` dumps never rendered (registry wording only); the “Before-review score was not observed …” sentence is absent from product text **and** dropped from persisted legacy logs on restore | smoke `E-3` ×2 (emission + restore-drop), `R3` |
 | `E4` Latency | 250 ms feed scan polls the lean schedule projection (`hydrate=review` + explicit `fields`); 125 ms status sweep unchanged; conditional-`GET`/`304` and request budget documented in [`docs/latency.md`](../docs/latency.md) (session 90f895b4) | live schedule fetch above; smoke `E-4`, `R5`, `R5b` |
-| `E5` Alert sound | Pleasant raindrop cue (soft sine plinks + low-pass rain bed, ~2.6 s, synthesized — no asset), on/off toggle persists, 3.5 s cooldown, cue for **every** event kind shown in the alert feed incl. ABS, first-scan suppression, independent Test-sound button | smoke `E-5` (ABS chimes; first scan suppresses already-resolved events), `G-3` ×4, `R6`, `R6b` — pleasantness itself is subjective → flagged `E19-2` |
+| `E5` Alert sound | Pleasant raindrop cue (soft sine plinks + low-pass rain bed, ~2.6 s, synthesized — no asset), on/off toggle persists, 3.5 s cooldown, cue for **every** event kind shown in the alert feed incl. ABS, first-scan suppression, independent Test-sound button | smoke `E-5` (ABS chimes; first scan suppresses already-resolved events), `G-3` ×4, `R6`, `R6b` — pleasantness itself is subjective → flagged `E19-2` (§20) |
 | `E6` Game-state capture | Before/after snapshots to the second (`score · count · outs · inning · batter vs pitcher` + exact official wording when it differs), persisted with the entry through refresh; per-event capture (`stateBefore`/`stateAfter`) layered with session 90f895b4's `Official.snapshot` (`gameState`/`eventState`) | live playByPlay field check above; smoke `E-6` ×2, `R7` |
 | `E7` Official Scoring Log | [`scoring.html`](../scoring.html) renders pending rulings + scoring changes with an official source link per row; own `mlbp.scoringlog.*` namespace, survives refresh, separate from the alert system (session 90f895b4's integrated log + `server.mjs` endpoint kept) | smoke `R8`, `R8b`, `R8c`, `R8d`; isolation (no `mlbp.feedlog.*`/`mlbp.pref.*` keys written by the scoring page) |
 | `E8` Site organization | Dashboard landing ([`index.html`](../index.html)) + category pages ([`findings.html`](../findings.html), [`reviews.html`](../reviews.html), [`scoring.html`](../scoring.html), [`flagged.html`](../flagged.html)); nav buttons (Scoring Log, Findings, Flagged) on the top bars | `tests/link-check` 58 refs, `tests/contract-check`, `tools/restoration-check` (all pages + static assets) |
-| `E9` Verification | This document + [`flagged.html`](../flagged.html) **§19** (`E19-1…E19-5`) | every row carries an `https://` source or is explicitly marked unverified |
+| `E9` Verification | This document + [`flagged.html`](../flagged.html) **§20** (`E19-1…E19-5`; §19 is session 4f4caef0's) | every row carries an `https://` source or is explicitly marked unverified |
 | `E10` Tests | `npm test` → **91 passed, 0 failed**; `node tests/run-all.mjs` → syntax / link / contract / jsdom-render / props-provenance all PASS; `node tools/restoration-check.mjs` → ALL CHECKS PASSED | 2026-12-09, this branch |
 | `E11` Integration | PR → `main`, merged, Pages confirmed, recorded in `COORDINATION.md` | see board |
 
@@ -52,7 +52,7 @@ discarding either session's work:
   R2–R8 checks kept; this session's [15] section kept; suite green as one (91 checks).
 - `COORDINATION.md`, nav HTML — both sessions' claims and buttons kept.
 
-## Irregularities (no inference — see flagged.html §19)
+## Irregularities (no inference — see flagged.html §20)
 
 1. The literal tracker strings quoted in the brief — `Official payload: reviewType MC ·
    inProgress false · isOverturned false · challengeTeamId 140` and `Before-review score was

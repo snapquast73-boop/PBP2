@@ -195,10 +195,37 @@
       <table class="scoring-table">
         <thead><tr><th>Command</th><th>Result</th><th>Source</th></tr></thead>
         <tbody>
-          <tr><td><code>npm test</code> (jsdom, incl. 14 new checks)</td><td>84 passed, 0 failed</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">tools/smoke-test.mjs</a></td></tr>
+          <tr><td><code>npm test</code> (jsdom, incl. <code>4f4caef0</code> <code>timeStamp</code> / base-state / <code>additionalReviews</code> checks)</td><td>86 passed, 0 failed</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">tools/smoke-test.mjs</a></td></tr>
           <tr><td><code>node tests/run-all.mjs</code></td><td>syntax · link-check · contract-check · jsdom-render · props-provenance — all PASS</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tests/run-all.mjs" target="_blank" rel="noopener">tests/run-all.mjs</a></td></tr>
           <tr><td><code>node tools/restoration-check.mjs</code></td><td>ALL CHECKS PASSED</td><td><a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/restoration-check.mjs" target="_blank" rel="noopener">tools/restoration-check.mjs</a></td></tr>
           <tr><td><code>/api/scoring-log</code> server round-trip</td><td>PASS (isolation + pending→resolved transcript)</td><td><a href="audit/session-90f895b4-verification-2026-12-09.md">audit/session-90f895b4-verification-2026-12-09.md</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="cat-timestamp-gate">
+      <h2>10. 90-byte <code>metaData.timeStamp</code> Gate, Base-Occupancy Snapshots &amp; Multi-Review Plays (session <code>4f4caef0</code> · 2026-12-09)</h2>
+      <table class="scoring-table">
+        <thead><tr><th>Item</th><th>Verified MLB Shape</th><th>Live Latency Today (2026-12-09)</th><th>Official Source</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>90-byte <code>metaData.timeStamp</code> live poll gate</td>
+            <td><code>GET /api/v1.1/game/823088/feed/live?fields=metaData,timeStamp,wait</code> → <code>{"metaData":{"wait":10,"timeStamp":"20260910_224035"}}</code>; skips redundant <code>playByPlay</code> re-download when unchanged</td>
+            <td></td>
+            <td><a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live?fields=metaData,timeStamp,wait" target="_blank" rel="noopener">StatsAPI 823088 timeStamp</a></td>
+          </tr>
+          <tr>
+            <td>RFC-6902 <code>diffPatch</code> helper</td>
+            <td><code>MLB.gameDiffPatch(823088, "20260910_224025")</code> → ~3 KB JSON-Patch diff advancing to <code>20260910_224035</code></td>
+            <td></td>
+            <td><a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/diffPatch?startTimecode=20260910_224025" target="_blank" rel="noopener">StatsAPI 823088 diffPatch</a></td>
+          </tr>
+          <tr>
+            <td>Projected base-occupancy &amp; <code>additionalReviews</code></td>
+            <td>Added <code>postOnFirst</code>, <code>postOnSecond</code>, <code>postOnThird</code>, <code>originBase</code>, <code>start</code>, <code>end</code>, <code>outBase</code>, <code>additionalReviews</code> to <code>PLAYBYPLAY_FIELDS</code>, plus <code>liveData.linescore</code> fields to <code>COUNTERS_FIELDS</code> so <code>Official.snapshot</code> captures live score, outs, count, inning, and runners on 1B/2B/3B</td>
+            <td></td>
+            <td><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay" target="_blank" rel="noopener">StatsAPI 823088 playByPlay</a> · <a href="audit/session-4f4caef0-audit-2026-12-09.md">session 4f4caef0 audit</a></td>
+          </tr>
         </tbody>
       </table>
     </section>

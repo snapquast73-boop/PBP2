@@ -40,16 +40,17 @@
 
   var PLAYBYPLAY_FIELDS = 'allPlays,about,atBatIndex,hasReview,isComplete,inning,halfInning,isTopInning,isScoringPlay,' +
     'result,eventType,description,isOut,rbi,awayScore,homeScore,count,balls,strikes,outs,matchup,batter,id,fullName,pitcher,' +
-    'playEvents,details,call,reviewDetails,isOverturned,inProgress,reviewType,index,challengeTeamId,runners,' +
-    'isScoringEvent,playIndex,movement,index,isPitch,pitchNumber,type,hasOutcome,' +
+    'postOnFirst,postOnSecond,postOnThird,playEvents,details,call,reviewDetails,additionalReviews,isOverturned,inProgress,reviewType,index,challengeTeamId,runners,' +
+    'isScoringEvent,playIndex,movement,originBase,start,end,outBase,index,isPitch,pitchNumber,type,hasOutcome,' +
     /* Official event instants. `fields` is a projection: any field left out is
      * stripped from the response, so the play/pitch start & end times used for
      * the official clock MUST be requested explicitly. */
     'startTime,endTime';
 
   var COUNTERS_FIELDS = 'gameData,review,absChallenges,hasChallenges,away,home,used,remaining,usedSuccessful,usedFailed,' +
-    /* venue carries the ballpark's official time zone used by the event clock. */
-    'venue,id,name,timeZone';
+    /* venue carries the ballpark's official time zone used by the event clock;
+     * liveData.linescore carries live score/outs/count/offense for Official.snapshot. */
+    'venue,id,name,timeZone,liveData,linescore,currentInning,currentInningOrdinal,inningState,teams,runs,offense,first,second,third';
 
   var FILTERS = [
     { id: 'all', label: 'All' },
@@ -90,6 +91,8 @@
     lastRenderSignature: '',
     counterCache: Object.create(null),
     absFetchedRevCount: Object.create(null),
+    timeStampByPk: Object.create(null),
+    payloadCacheByPk: Object.create(null),
     lastGameDate: undefined,
     lookingForRecent: false,
     flaggedOpen: false,
@@ -306,25 +309,62 @@
     return false;
   }
 
-  function fetchGame(game) {
-    var prevCount = state.absFetchedRevCount[game.gamePk];
+  function fetchGame(game, opts) {
+    opts = opts || {};
+    var pk = game.gamePk;
+    var prevCount = state.absFetchedRevCount[pk];
     var status = (game.status && game.status.abstractGameState) || '';
-    /* Conditional GET: if StatsAPI exposed validators we last saw, the request
-     * is revalidated and an unchanged game costs a 304 with no body. Fails open
-     * to a plain GET when the host publishes no validators. */
-    var pbpPromise = MLB.playByPlay(game.gamePk, { fields: PLAYBYPLAY_FIELDS, retries: 0, conditional: true });
-    /* The ABS counters only live in the full live feed, so that extra request is
-     * made once per game and then again only for a live game. */
-    var countersPromise = (prevCount === undefined || status === 'Live')
-      ? MLB.gameFeed(game.gamePk, { fields: COUNTERS_FIELDS, retries: 0, conditional: true }).catch(function () { return null; })
-      : Promise.resolve(null);
-    return Promise.all([pbpPromise, countersPromise])
-      .then(function (parts) {
-        return { game: game, payload: parts[0], countersPayload: parts[1] };
-      })
-      .catch(function (err) {
-        return { game: game, payload: null, countersPayload: null, error: err };
-      });
+    var knownTs = !opts.force && state.timeStampByPk[pk];
+    var cachedRes = state.payloadCacheByPk[pk];
+
+    function pullFull(nextTs) {
+      /* Conditional GET: if StatsAPI exposed validators we last saw, the request
+       * is revalidated and an unchanged game costs a 304 with no body. Fails open
+       * to a plain GET when the host publishes no validators. */
+      var pbpPromise = MLB.playByPlay(pk, { fields: PLAYBYPLAY_FIELDS, retries: 0, conditional: true });
+      /* The ABS counters only live in the full live feed, so that extra request is
+       * made once per game and then again only for a live game. */
+      var countersPromise = (prevCount === undefined || status === 'Live')
+        ? MLB.gameFeed(pk, { fields: COUNTERS_FIELDS, retries: 0, conditional: true }).catch(function () { return null; })
+        : Promise.resolve(null);
+      return Promise.all([pbpPromise, countersPromise])
+        .then(function (parts) {
+          if (nextTs) state.timeStampByPk[pk] = nextTs;
+          var res = { game: game, payload: parts[0], countersPayload: parts[1] };
+          state.payloadCacheByPk[pk] = res;
+          return res;
+        })
+        .catch(function (err) {
+          return { game: game, payload: null, countersPayload: null, error: err };
+        });
+    }
+
+    if (knownTs && cachedRes && typeof MLB.gameTimeStamp === 'function') {
+      return MLB.gameTimeStamp(pk)
+        .then(function (tsDoc) {
+          var liveTs = tsDoc && tsDoc.metaData && tsDoc.metaData.timeStamp;
+          if (liveTs && liveTs === knownTs) {
+            return { game: game, payload: cachedRes.payload, countersPayload: cachedRes.countersPayload, unchanged: true };
+          }
+          return pullFull(liveTs || null);
+        })
+        .catch(function () {
+          return pullFull(null);
+        });
+    }
+
+    if (status === 'Live' && typeof MLB.gameTimeStamp === 'function') {
+      return MLB.gameTimeStamp(pk)
+        .then(function (tsDoc) {
+          var liveTs = tsDoc && tsDoc.metaData && tsDoc.metaData.timeStamp;
+          return pullFull(liveTs || null);
+        })
+        .catch(function () {
+          return pullFull(null);
+        });
+    }
+
+    return pullFull(null);
   }
 
   /* ------------------------------------------------- official scoring log bridge
@@ -485,6 +525,7 @@
       }
       return;
     }
+    if (result.unchanged) return;
     var game = result.game;
     var plays = Reviews.playsOf(result.payload);
     var teams = teamsOf(game);
@@ -878,7 +919,7 @@
              * counters) because slateStatus omits those fields, then fetch immediately. */
             var hydrated = state.games.find(function (x) { return x.gamePk === g.gamePk; });
             var target = hydrated ? Object.assign({}, hydrated, { status: g.status }) : g;
-            fetchGame(target).then(function (result) {
+            fetchGame(target, { force: true }).then(function (result) {
               if (sweepSeq !== state.dateSeq || sweepDate !== state.date) return;
               ingestGame(result, sweepSeq, sweepDate);
               persist(sweepSeq, sweepDate);
@@ -1535,6 +1576,8 @@
     state.statusByPk = Object.create(null);
     state.counterCache = Object.create(null);
     state.absFetchedRevCount = Object.create(null);
+    state.timeStampByPk = Object.create(null);
+    state.payloadCacheByPk = Object.create(null);
     state.lastGameDate = undefined;
     state.lookingForRecent = false;
     state.primed = false;
