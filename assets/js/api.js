@@ -30,10 +30,42 @@
     lastOK: 0,
     requests: 0,
     cacheHits: 0,
+    notModified: 0,
   };
 
   var cache = Object.create(null);
   var CACHE_MAX_ENTRIES = 240;
+
+  /* HTTP validators per URL, so a repeat poll of an unchanged game can be
+   * answered with 304 Not Modified and no body. StatsAPI does not document
+   * CORS header exposure, so this is strictly best-effort: if the validator
+   * headers are not readable the request is simply a normal GET (see
+   * docs/latency.md — unverified against a live game, fails open by design).
+   * A 304 reuses the last body we saw and is reported to the poller as
+   * `{ unchanged: true }` so no new work is done for a beat of play. */
+  var validators = Object.create(null);
+  var bodies = Object.create(null);
+
+  function remember(url, res, data) {
+    try {
+      var etag = res.headers && res.headers.get ? res.headers.get('ETag') : null;
+      var lastMod = res.headers && res.headers.get ? res.headers.get('Last-Modified') : null;
+      if (etag || lastMod) validators[url] = { etag: etag, lastModified: lastMod };
+      bodies[url] = data;
+      if (Object.keys(bodies).length > CACHE_MAX_ENTRIES) {
+        Object.keys(bodies).slice(0, 50).forEach(function (k) { delete bodies[k]; delete validators[k]; });
+      }
+    } catch (e) { /* headers unreadable: no validators */ }
+  }
+
+  function validatorHeaders(url) {
+    var v = validators[url];
+    if (!v) return null;
+    var h = { Accept: 'application/json' };
+    if (v.etag) h['If-None-Match'] = v.etag;
+    else if (v.lastModified) h['If-Modified-Since'] = v.lastModified;
+    return h;
+  }
 
   function now() { return Date.now(); }
 
@@ -105,12 +137,13 @@
         else external.addEventListener('abort', function () { controller.abort(); }, { once: true });
       }
 
+      var conditional = opts.conditional ? validatorHeaders(url) : null;
       var request = fetch(url, {
         method: 'GET',
         mode: 'cors',
         cache: 'no-store',
         credentials: 'omit',
-        headers: { Accept: 'application/json' },
+        headers: conditional || { Accept: 'application/json' },
         signal: controller.signal,
       });
 
@@ -123,10 +156,20 @@
           state.quietUntil = Math.max(state.quietUntil, now() + wait);
           throw ApiError('StatsAPI asked to slow down (HTTP 429); pausing ' + Math.round(wait / 1000) + 's', 429, url);
         }
+        /* 304: the payload has not changed since the last poll. Reuse the body
+         * we already have instead of re-parsing an identical response. */
+        if (res.status === 304 && bodies[url]) {
+          var reuse = { __notModified: true, data: bodies[url] };
+          return reuse;
+        }
         if (!res.ok) throw ApiError('HTTP ' + res.status + ' from ' + url, res.status, url);
         return res.json();
       }).then(function (data) {
         clearTimeout(timer);
+        if (data && data.__notModified) {
+          state.notModified += 1;
+          return data.data;
+        }
         state.lastOK = now();
         state.lastError = null;
         if (ttl) {
@@ -187,12 +230,17 @@
 
   /* Lean slate status sweep: gamePk + status only (~2.4 KB for the whole day). */
   var STATUS_FIELDS = 'dates,games,gamePk,season,status,abstractGameState,codedGameState,' +
-    'detailedState,statusCode,reason,startTimeTBD,abstractGameCode';
+    'detailedState,statusCode,reason,startTimeTBD,abstractGameCode,' +
+    /* Official manager-challenge counters ride along in the same slate request
+     * (verified 2026-12-09 on /api/v1/schedule?hydrate=review: each game
+     * carries review{hasChallenges,away{used,remaining},home{...}}), so the
+     * feed never needs a second request just to show "challenges left". */
+    'review,hasChallenges,away,home,used,remaining';
 
   function slateStatus(date, opts) {
     opts = opts || {};
     return schedule(date, {
-      hydrate: '',
+      hydrate: 'review',
       fields: STATUS_FIELDS,
       ttl: opts.ttl === undefined ? 0 : opts.ttl,
       signal: opts.signal,
