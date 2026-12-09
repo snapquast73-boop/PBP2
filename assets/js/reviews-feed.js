@@ -204,6 +204,7 @@
       inning: ls && typeof ls.currentInning === 'number' ? ls.currentInning : null,
       inningOrdinal: (ls && ls.currentInningOrdinal) || null,
       half: (ls && (ls.inningState || ls.inningHalf)) || null,
+      isTop: ls && typeof ls.isTopInning === 'boolean' ? ls.isTopInning : null,
       balls: ls && typeof ls.balls === 'number' ? ls.balls : null,
       strikes: ls && typeof ls.strikes === 'number' ? ls.strikes : null,
       outs: ls && typeof ls.outs === 'number' ? ls.outs : null,
@@ -218,9 +219,52 @@
     };
   }
 
+  /* Official pitch counts are not part of the linescore; MLB publishes them in
+   * the box score (`teams.{away,home}.teamStats.pitching.numberOfPitches`,
+   * verified 2026-12-09 on /api/v1/game/824960/boxscore?fields=teams,...).
+   * That document is far heavier than the state projection, so it is read on a
+   * slower cadence and stamped with its OWN observation time — the row never
+   * implies the counts were observed at the same second as the other fields. */
+  var PITCHES_MS = 10000;
+
+  function pitchSnapshot(gamePk, box, atISO) {
+    if (!box || !box.teams) return null;
+    function teamPitches(side) {
+      var ts = box.teams[side] && box.teams[side].teamStats;
+      var n = ts && ts.pitching && ts.pitching.numberOfPitches;
+      return typeof n === 'number' && isFinite(n) ? n : null;
+    }
+    /* The pitcher of record for each side is the LAST entry of that side's
+     * `pitchers[]` array — the arm currently on the mound, as ordered by MLB. */
+    function currentPitcher(side) {
+      var team = box.teams[side] || {};
+      var ids = Array.isArray(team.pitchers) ? team.pitchers : [];
+      var id = ids.length ? ids[ids.length - 1] : null;
+      if (id === null) return null;
+      var p = team.players && team.players['ID' + id];
+      if (!p) return { id: id, name: null, pitches: null };
+      var st = p.stats && p.stats.pitching;
+      var n = st && st.numberOfPitches;
+      return {
+        id: id,
+        name: (p.person && p.person.fullName) || null,
+        pitches: typeof n === 'number' && isFinite(n) ? n : null,
+      };
+    }
+    var awayP = currentPitcher('away');
+    var homeP = currentPitcher('home');
+    return {
+      at: atISO,
+      away: teamPitches('away'),
+      home: teamPitches('home'),
+      awayPitcher: awayP,
+      homePitcher: homeP,
+    };
+  }
+
   /* Human-readable official state line. Absent values print as "—" and are
    * never substituted. */
-  function stateLine(state) {
+  function stateLine(state, pitches) {
     if (!state) return '';
     var bits = [];
     if (state.score) bits.push('Score ' + state.score.away + '–' + state.score.home);
@@ -234,6 +278,17 @@
       state.onThird ? '3B ' + state.onThird : null].filter(Boolean);
     bits.push(bases.length ? bases.join(', ') : 'Bases empty');
     if (state.statusDetail) bits.push(state.statusDetail);
+    if (pitches && (pitches.away !== null || pitches.home !== null)) {
+      var countText = 'Pitches ' + (pitches.away === null ? '—' : pitches.away) + '–' +
+        (pitches.home === null ? '—' : pitches.home);
+      /* The fielding team is the home side in the top half, the away side in the
+       * bottom half — exactly the linescore's `isTopInning`. */
+      var pitcher = state.isTop ? pitches.homePitcher : pitches.awayPitcher;
+      if (pitcher && pitcher.pitches !== null && pitcher.name) {
+        countText += ' (' + pitcher.name + ' ' + pitcher.pitches + ')';
+      }
+      bits.push(countText + ' as of ' + MLB.formatEventTime(pitches.at));
+    }
     return bits.join(' · ');
   }
 
@@ -263,6 +318,17 @@
     if (!Array.isArray(state.gameState[key].alerts)) state.gameState[key].alerts = [];
     if (!Array.isArray(state.gameState[key].observed)) state.gameState[key].observed = [];
     return state.gameState[key];
+  }
+
+  /* Latest official pitch counts for a game (own stamp; see pitchSnapshot). */
+  function rememberPitches(gamePk, pitches) {
+    if (!gamePk || !pitches) return;
+    state_bucket(gamePk).pitches = pitches;
+  }
+
+  function latestPitchSnapshot(gamePk) {
+    var bucket = state.gameState[String(gamePk)];
+    return (bucket && bucket.pitches) || null;
   }
 
   function latestState(gamePk) {
@@ -733,6 +799,8 @@
       return g && g.status && g.status.abstractGameState === 'Live';
     });
     if (!live.length) return;
+
+    /* The lightweight state every second… */
     runLimited(live, FETCH_CONCURRENCY, function (game) {
       if (seq !== state.dateSeq || date !== state.date) return Promise.resolve();
       return MLB.liveState(game.gamePk).catch(function () { return null; }).then(function (payload) {
@@ -740,6 +808,27 @@
         if (seq !== state.dateSeq || date !== state.date) return;
         var st = snapshotState(game.gamePk, payload, new Date().toISOString());
         if (st) rememberState(game.gamePk, st);
+      });
+    }).then(function () {
+      if (seq !== state.dateSeq || date !== state.date) return;
+      persist(seq, date);
+      renderIfChanged();
+    });
+
+    /* …and the official pitch counts on a slower cadence (heavier document,
+     * stamped with its own observation time). */
+    var now = Date.now();
+    var pitchDue = live.filter(function (game) {
+      var bucket = state.gameState[String(game.gamePk)];
+      return !bucket || !bucket.pitches || (now - (Reviews.timeOf(bucket.pitches.at) || 0)) >= PITCHES_MS;
+    });
+    if (!pitchDue.length) return;
+    runLimited(pitchDue, 4, function (game) {
+      if (seq !== state.dateSeq || date !== state.date) return Promise.resolve();
+      return MLB.boxscore(game.gamePk).catch(function () { return null; }).then(function (box) {
+        if (!box || seq !== state.dateSeq || date !== state.date) return;
+        var snap = pitchSnapshot(game.gamePk, box, new Date().toISOString());
+        if (snap) rememberPitches(game.gamePk, snap);
       });
     }).then(function () {
       if (seq !== state.dateSeq || date !== state.date) return;
@@ -1161,12 +1250,20 @@
     var captured = (entry.kind === 'review' || entry.kind === 'pending' || entry.kind === 'scoring_change')
       ? alertStateFor(entry.id) : null;
     if (captured && (captured.before || captured.after)) {
-      var beforeText = captured.before ? stateLine(captured.before) : '—';
-      var afterText = captured.after ? stateLine(captured.after) : '—';
+      /* The pitch counts carry their own observation stamp, so they are only
+       * attached to the "after" line (the state observed when the alert fired). */
+      var pitchesNow = latestPitchSnapshot(entry.gamePk);
+      var beforeText = captured.before ? stateLine(captured.before, null) : '—';
+      var afterText = captured.after ? stateLine(captured.after, pitchesNow) : '—';
       stateHtml = '<dl class="state-track">' +
         '<dt>State before</dt><dd>' + UI.esc(beforeText) + '</dd>' +
         '<dt>State after</dt><dd>' + UI.esc(afterText) + '</dd>' +
         '</dl>';
+      if (!captured.before) {
+        /* No observation exists at or before the event clock (the page opened
+         * later). A dash says that; nothing is reconstructed. */
+        stateHtml = stateHtml.replace('<dd>—</dd>', '<dd title="Not observed: this page had not seen the game before the event">—</dd>');
+      }
     }
 
     var absLine = '';
@@ -1234,7 +1331,8 @@
         '</div>' +
         '<div class="feed-title">' + UI.esc((r.batter && r.batter.name) || '') +
           (r.pitcher && r.pitcher.name ? ' vs ' + UI.esc(r.pitcher.name) : '') + '</div>' +
-        (r.description ? '<div class="feed-sub">' + UI.esc(r.description) + '</div>' : '') +
+        /* A pending row's official wording is printed once, by pendingHtml. */
+        (r.description && entry.kind !== 'pending' ? '<div class="feed-sub">' + UI.esc(r.description) + '</div>' : '') +
         absLine + changeHtml + pendingHtml +
         (trackerHtml ? trackerHtml : '') +
         stateHtml +

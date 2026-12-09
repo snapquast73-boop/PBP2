@@ -291,6 +291,23 @@ console.log(`jsdom-render-test: ${LIVE ? 'LIVE official API' : 'fixtures'} mode`
   close();
 }
 
+/* 3d. scoring.html — the separate official-scoring log renders and keeps its
+ *     own storage keys (never the alert feed's) */
+{
+  const { doc, errors, close } = await render('scoring.html', { query: '?date=2026-08-28', wait: 900 });
+  const body = textOf(doc.body);
+  check('scoring: page renders its two tables', !!doc.querySelector('#pending-table') && !!doc.querySelector('#change-table'));
+  check('scoring: intro states the log is separate from alerts', /separate from the alert/i.test(body), body.slice(0, 200));
+  check('scoring: the page states rows are stamped with the official event clock', /official event clock/i.test(body), body.slice(0, 300));
+  check('scoring: every table row carries an official source link or an empty-state note', (() => {
+    const rows = [...doc.querySelectorAll('#pending-table tbody tr, #change-table tbody tr')];
+    if (!rows.length) return /No official-scorer pending rulings|No official scoring changes/i.test(body);
+    return rows.every((r) => !!r.querySelector('a[href*="statsapi.mlb.com"]'));
+  })());
+  check('scoring: no uncaught errors', errors.length === 0, errors.join(' | '));
+  close();
+}
+
 /* 4. 404 */
 {
   const { doc, errors, close } = await render('404.html', { wait: 100 });
