@@ -997,3 +997,31 @@ same thing, and its PR #24 merged after PR #23. Nothing was lost and nothing was
 | Task | Status | Session | File scope | Notes |
 |---|---|---|---|---|
 | R1 Stabilize replay-feed order and distinguish MLB event time from observation time | needs review | `arena/15109517-pbp2` | `assets/js/reviews.js`, `assets/js/reviews-feed.js`, `COORDINATION.md` | `visibleEntries()` now sorts by MLB game chronology (inning/half/at-bat/event index), never polling `lastSeen`; rows display payload event time when present and explicitly say unavailable otherwise, alongside separate observed time. Source endpoint: [official MLB playByPlay API, game 824638](https://statsapi.mlb.com/api/v1/game/824638/playByPlay?fields=allPlays,about,playEvents,startTime,endTime,reviewDetails). Timestamp fields are passed through only when present; availability/semantic accuracy was not verified against an active game today and remains flagged for live-season review. Verification: `npm test` 69/69; `node tests/run-all.mjs` syntax, links, contract, render (47), props provenance all passed. PR [#15](https://github.com/snapquast73-boop/PBP2/pull/15) merged to main; Pages build for merge commit `004e358` succeeded (`built`) and Site checks passed (2026-12-09). |
+
+---
+
+## Session claim — `arena/90f895b4-pbp2` (2026-12-09)
+
+**Session ID:** `arena-90f895b4` · **Branch:** `arena/90f895b4-pbp2` (base `95455b8` + ff to `004e358`)
+
+Claimed after reading the board. Session `arena-15109517` shipped **R1** (event-chronology
+ordering + event/observed time on feed rows, PR #15, merged `004e358`) — **not duplicated here**;
+this session treats R1 as done and stays out of `visibleEntries()` ordering logic except to
+extend the row time display it introduced.
+
+| Task | Status | Session | File scope | Notes |
+|---|---|---|---|---|
+| R2 Remove leftover technical payload text from trackers | in progress | `arena-90f895b4` | `assets/js/reviews.js`, `assets/js/reviews-feed.js`, `assets/js/game.js`, `assets/js/scoring-log.js` (new), `assets/js/scoring-page.js` (new), `scoring.html` (new), `index.html`, `reviews.html`, `game.html`, `server.mjs`, `tests/*`, `tools/smoke-test.mjs`, `docs/*`, `flagged.html` (extend), COORDINATION.md | Raw `reviewDetails` code strings (`reviewType MC · inProgress false · isOverturned false · challengeTeamId 140`) must not surface in the feed; wording comes from the official `gameStatus` registry. |
+| R3 Stop using unobserved "Before review" wording as a tracker row/label | in progress | `arena-90f895b4` | same as R2 | "Before-review score was not observed for <id> (page opened after the ruling)" is a provenance note, not an event; the score tracker shows a blank/`—` value and the note moves to the Flagged for Review page instead of every feed row. |
+| R4 Official event timestamp on every alert (not the retrieval time) | in progress | `arena-90f895b4` | same as R2 | Rows show the official MLB play/pitch `startTime` (UTC, with the game's official time zone where published) and keep "observed" as a separate, clearly-labelled field. |
+| R5 Latency: fastest official feed for in-game PBP | in progress | `arena-90f895b4` | `assets/js/api.js`, `assets/js/reviews-feed.js`, docs | Poll the smallest official projection that carries review/ruling fields; document measured request budget. |
+| R6 Alert sound: pleasant ~3 s raindrop cue + on/off test button | in progress | `arena-90f895b4` | `assets/js/reviews-feed.js`, `assets/css/style.css`, `reviews.html`, tests | Toggle already exists; add a "Test sound" button so the cue can be auditioned and verified at any time. |
+| R7 Official live game-state capture (before/after, second-level) | in progress | `arena-90f895b4` | `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `docs/game-state-capture.md` (new) | Score/pitch count/outs/pitcher/batter captured with the official event time for every review, manager challenge, umpire review, official-scoring-pending at-bat and scoring change. |
+| R8 Separate persistent Official Scoring Pending / Changes log | in progress | `arena-90f895b4` | `scoring.html` (new), `assets/js/scoring-log.js` (new), `assets/js/scoring-page.js` (new), `index.html`, `reviews.html`, `server.mjs`, `tests/link-check.mjs` | Isolated from the alert system (own localStorage prefix, own server endpoint), survives refresh, exportable. |
+| R9 Verify repo line by line against official sources; publish findings | in progress | `arena-90f895b4` | `audit/session-90f895b4-verification-2026-12-09.md` (new), `flagged.html` (extend) | Every row links an official MLB endpoint or first-party file; unconfirmed values stay blank and are flagged. |
+| R10 PR → `main`, merge, confirm Pages | in progress | `arena-90f895b4` | `COORDINATION.md` | Final integration for this session. |
+
+**Scope rule:** I edit only the files listed above and will not touch `assets/js/scoreboard.js`,
+`assets/js/props.js`, `assets/js/ui.js` or `assets/css/style.css` beyond appending new,
+namespaced rules (no edits to existing selectors). If a task needs another session's file, I log
+the request here instead of editing it.
