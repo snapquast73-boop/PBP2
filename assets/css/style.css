@@ -1100,3 +1100,51 @@ table.verify td.wrap { white-space: normal; min-width: 260px; }
   .spinner { animation-duration: 2s; }
   .game-card:hover { transform: none; }
 }
+
+/* ------------------------------------------------- replay feed: event clock,
+ * official details, flagged panel, latency readout (session 68535509) ------- */
+.event-clock {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #cbd5e1;
+  padding: 1px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--panel-2);
+  white-space: nowrap;
+}
+.event-clock.is-unknown { color: var(--dim); border-style: dashed; background: transparent; }
+.observed-note { color: var(--dim); font-size: 11.5px; }
+.feed-official {
+  font-size: 12px;
+  color: #9fb3c8;
+  font-family: var(--mono);
+  background: rgba(148, 163, 184, .07);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.flag-link { color: var(--amber); font-size: 12px; text-decoration: none; }
+.flag-link:hover { text-decoration: underline; }
+.flagged-wrap:empty { display: none; }
+.flagged-panel {
+  margin-top: 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.flagged-panel summary { cursor: pointer; color: #ffd8a8; font-weight: 600; }
+.flagged-panel ul { margin: 10px 0 4px 18px; padding: 0; display: grid; gap: 5px; }
+.flagged-panel li { line-height: 1.45; }
+.flagged-panel .flagged-foot { color: var(--dim); font-size: 11.5px; margin: 6px 0 0; }
+.latency-out {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #9fb3c8;
+  max-width: 640px;
+  white-space: normal;
+}
+.is-hidden { display: none !important; }

@@ -247,6 +247,45 @@
     return 'Not specified in payload';
   }
 
+  /* ---------------------------------------------------------- official details
+   * A compact, human-readable restatement of the structured `reviewDetails`
+   * object.  Everything in it is read straight from the payload (or from the
+   * gameStatus registry for the type code) — nothing is inferred.  If the
+   * payload omits a field the line says "not published", never a placeholder.
+   *
+   * This replaces ad-hoc inspection of the raw object (e.g. dumping
+   * "reviewType MC · inProgress false · isOverturned false · challengeTeamId
+   * 140" into a label) with one deliberate sentence, so the tracker shows
+   * official details rather than debug noise.
+   */
+  function officialDetails(review) {
+    if (!review || !review.reviewDetails) {
+      if (review && review.family === 'unknown') {
+        return 'Play flagged as reviewed, but the payload publishes no reviewDetails block — type and outcome unverified.';
+      }
+      return '';
+    }
+    var d = review.reviewDetails;
+    var bits = [];
+    var code = String(d.reviewType || '').toUpperCase();
+    if (code) {
+      var info = describe(code);
+      bits.push('Official code ' + code + (info.reason ? ' (' + info.reason + ')' : ''));
+    } else {
+      bits.push('Official code not published');
+    }
+    if (d.inProgress === true) bits.push('review in progress');
+    else if (d.isOverturned === true) bits.push('call overturned');
+    else if (d.isOverturned === false) bits.push('call stands');
+    else bits.push('outcome not published');
+    if (d.challengeTeamId) {
+      var side = review.challengerSide;
+      var team = side === 'away' || side === 'home' ? review.challenger : null;
+      bits.push('challenged by ' + (team || ('team id ' + d.challengeTeamId)));
+    }
+    return bits.join(' · ');
+  }
+
   /* Official ABS challenger role (batter vs catcher/pitcher) derived strictly
    * from official matchup names in play/event description or battingSide vs
    * challengerSide — never guessed when challengerSide is unknown. */
@@ -341,9 +380,19 @@
           inning: inning,
           halfInning: halfInning,
           inningLabel: halfInningLabel(play),
-          /* MLB event time when present; never substitute polling/observation time. */
+          /* MLB event time when present; never substitute polling/observation time.
+           * A pitch-level review uses that pitch's own times; a play-level review
+           * uses the play-block times (about.startTime/endTime), which is when the
+           * reviewed play happened.  `eventTimeSource` says which one was used, so
+           * the UI can be honest about it; both are official payload fields. */
           eventTime: (playIndex !== null && events[playIndex] &&
-            (events[playIndex].startTime || events[playIndex].endTime)) || about.startTime || null,
+            (events[playIndex].startTime || events[playIndex].endTime)) ||
+            about.startTime || about.endTime || null,
+          eventTimeSource: (playIndex !== null && events[playIndex] &&
+            (events[playIndex].startTime || events[playIndex].endTime))
+            ? 'pitch' : (about.startTime || about.endTime ? 'play' : null),
+          eventEndTime: (playIndex !== null && events[playIndex] && events[playIndex].endTime) ||
+            about.endTime || null,
           eventIndex: eventIndex,
           battingSide: battingSide,
           batter: {
@@ -358,6 +407,8 @@
           challengerSide: side,
           challenger: challengerLabel(side, teams, gamePk),
           challengerRole: info.isABS ? absChallengerRole(play, eventDescription, playDesc, battingSide, side) : null,
+          /* Human-readable official details (see officialDetails above). */
+          officialDetails: '',
           inProgress: details.inProgress === true,
           isOverturned: typeof details.isOverturned === 'boolean' ? details.isOverturned : null,
           outcome: outcomeLabel(details),
@@ -374,6 +425,7 @@
           absCountAfter: absIndex === null ? null : countAfter(events, absIndex),
           reviewDetails: details,
         });
+        out[out.length - 1].officialDetails = officialDetails(out[out.length - 1]);
       }
 
       /* Pitch-level reviews (ABS pitch challenges live here). */
@@ -427,6 +479,11 @@
             absCountBefore: null,
             absCountAfter: null,
             reviewDetails: null,
+            officialDetails: '',
+            eventTime: about.startTime || about.endTime || null,
+            eventTimeSource: (about.startTime || about.endTime) ? 'play' : null,
+            eventEndTime: about.endTime || null,
+            eventIndex: null,
             irregularity: 'Play flagged hasReview but the payload has no reviewDetails block — type and outcome are unverified.',
           });
         }
@@ -458,6 +515,9 @@
         gamePk: meta && meta.gamePk,
         atBatIndex: Number(about.atBatIndex),
         inningLabel: halfInningLabel(play),
+        inning: Number(about.inning) || null,
+        halfInning: about.halfInning || (about.isTopInning === false ? 'bottom' : 'top'),
+        eventTime: about.startTime || about.endTime || null,
         eventType: res.eventType,
         description: res.description || '',
         batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
@@ -496,6 +556,8 @@
       isHit: isHitEvent(res.eventType),
       errors: errors,
       inningLabel: halfInningLabel(play),
+      inning: Number(about.inning) || null,
+      halfInning: about.halfInning || (about.isTopInning === false ? 'bottom' : 'top'),
       batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
     };
   }
@@ -701,6 +763,7 @@
     snapshotPlays: snapshotPlays,
     diffSnapshots: diffSnapshots,
     classificationOf: classificationOf,
+    officialDetails: officialDetails,
     managerCounters: managerCounters,
     absCounters: absCounters,
     counterRegression: counterRegression,

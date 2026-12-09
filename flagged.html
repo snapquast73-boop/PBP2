@@ -1630,6 +1630,92 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
         </tr>
       </tbody>
     </table>
+    <h2 id="pbp2-feed-f1">18. Replay-feed ordering, event clock, tracker hygiene &amp; latency (session <code>arena-68535509</code>, 2026-12-09)</h2>
+    <p style="color:var(--muted);font-size:13px">
+      Everything below was checked against the official MLB StatsAPI payloads linked in each row.
+      Where a value cannot be confirmed from an official source the cell is blank and the row is
+      marked <span class="status-flag">Flagged — needs review</span>; nothing was inferred or filled in.
+    </p>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Item</th><th>What was found</th><th>What was changed</th><th>Official source</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>F1-1</td>
+          <td class="wrap">Events “jumping all over” the replay feed</td>
+          <td class="wrap">Rows were sorted by <code>lastSeen</code> (when this browser retrieved the data) and each poll overwrote it, so any re-read lifted a row above newer events. Fixed once already in <code>6079bdd</code> (pure chronology).</td>
+          <td class="wrap">Rows are now ordered by the official event time carried in the payload, held stable per event for as long as the event itself does not change, with game chronology as the fallback and the id as the final tie-break. Repeated polls cannot move an older row above a newer event (regression test <em>F1 order</em>).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,reviewDetails" target="_blank" rel="noopener">game/823088 playByPlay `about.startTime`/`endTime`</a></td>
+          <td class="status-ok">Verified against payload</td>
+        </tr>
+        <tr>
+          <td>F1-2</td>
+          <td class="wrap">Timestamp of the event vs when the info was retrieved</td>
+          <td class="wrap">The row printed <code>new Date(entry.lastSeen)</code> — the retrieval time. Fixed in <code>6079bdd</code> to print the payload event time; the label now distinguishes the two explicitly.</td>
+          <td class="wrap">The headline clock is the official event time (pitch <code>startTime</code> for pitch-level reviews, play <code>about.startTime</code> for play-level reviews and pending rulings). Retrieval time remains visible, muted and labelled <em>observed</em>. When the payload publishes no time the row says <em>Event time not published</em> — never a substitute.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?atBatIndex=66&amp;fields=allPlays,about,startTime,endTime,reviewDetails" target="_blank" rel="noopener">823088 atBatIndex 66 — `startTime` 2026-09-10T22:38:53.691Z</a></td>
+          <td class="status-ok">Verified — value copied from payload</td>
+        </tr>
+        <tr>
+          <td>F1-3</td>
+          <td class="wrap">Technical bloat in the tracker: “Official payload: reviewType MC · inProgress false · isOverturned false · challengeTeamId 140”</td>
+          <td class="wrap">No committed asset on <code>main</code> renders that string (grep across all refs). The shape is exactly a raw dump of <code>reviewDetails</code>, reproducible from game 823088 at-bat 66 (verified: <code>{isOverturned:false,inProgress:false,reviewType:"MC",challengeTeamId:140}</code>, Rangers challenge, force play, upheld). The screenshot copy could not be reproduced from this repository — recorded as reported, not reproduced.</td>
+          <td class="wrap">Replaced by a deliberate, human-readable line built only from official fields: “Official code MC (Force play) · call stands · challenged by Texas Rangers”. No <code>reviewType …</code>/<code>challengeTeamId …</code> tokens are rendered anywhere (regression test <em>F1 details</em>).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?atBatIndex=66&amp;fields=allPlays,atBatIndex,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">game/823088 playByPlay (atBatIndex 66)</a> · <a href="https://statsapi.mlb.com/api/v1/gameStatus" target="_blank" rel="noopener">gameStatus registry (MC = “Manager challenge: Force play”)</a></td>
+          <td class="status-flag">Screenshot copy not reproduced in repo — needs review</td>
+        </tr>
+        <tr>
+          <td>F1-4</td>
+          <td class="wrap">“Before-review score was not observed for 823088:66:p:MC (page opened after the ruling)” appearing in the tracker</td>
+          <td class="wrap">This is a real audit note the feed records when it opens after a ruling; it was rendered inside the tracker row. The same game/at-bat as the bloat note, so both came from one row.</td>
+          <td class="wrap">The tracker row keeps only the honest value <em>— (not observed before ruling)</em> and a compact ⚑ marker. The full note is listed once in the new ⚑ Flagged-for-review panel below the feed, kept in the per-date log, and summarised here (regression test <em>F1 tracker hygiene</em>).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?atBatIndex=66&amp;fields=allPlays,atBatIndex,about,startTime,endTime,reviewDetails" target="_blank" rel="noopener">game/823088 playByPlay</a></td>
+          <td class="status-ok">Note retained, moved out of tracker</td>
+        </tr>
+        <tr>
+          <td>F1-5</td>
+          <td class="wrap">“Fastest feed” for challenges / reviews / official-scoring pending and changes</td>
+          <td class="wrap">The alert track re-read every live game's play-by-play every 250 ms, and the 125 ms status sweep already existed. Both values are <em>cadences</em>; actual StatsAPI round-trip and payload lag were never measured, so “fastest” was an assumption.</td>
+          <td class="wrap">Cadences kept (250 ms alert scan, 125 ms status sweep, up to 6 games fetched at once). Added a measured probe: ⏱ Latency button on the feed plus <code>node tools/latency-probe.mjs [date]</code>, which reports real round-trip and arrival − official <code>endTime</code> lag. Added a Quiet option (<code>?speed=quiet</code> or the Speed button) that re-reads every 1 s; the 125 ms status sweep is unchanged in both modes.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,startTime,endTime" target="_blank" rel="noopener">playByPlay `about.endTime`</a></td>
+          <td class="status-flag">Latency numbers must be measured during a live game — not measured here</td>
+        </tr>
+        <tr>
+          <td>F1-6</td>
+          <td class="wrap">Alert sound: pleasant all season, on/off toggle, one alert per event</td>
+          <td class="wrap">The chime replayed on every poll for a newly <em>seen</em> row and had a 2.5 s cooldown, which could swallow a second real event.</td>
+          <td class="wrap">A ~3 s mellow raindrop (C6–G5–D6–E5–B5, low-passed pluck, echo tail, peak 0.16 gain); turning the toggle on plays it once so it can be tested; each event chimes exactly once (id-keyed ledger; restored log rows pre-marked so a reload never replays), cooldown 1.2 s.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1.1/game/823088/feed/live" target="_blank" rel="noopener">game/823088 feed/live (events the chime tracks)</a></td>
+          <td class="status-ok">Implemented + tested</td>
+        </tr>
+        <tr>
+          <td>F1-7</td>
+          <td class="wrap">Official live game state before/after, timestamped to the second</td>
+          <td class="wrap">Score tracker already recorded before/possible/actual; event timestamps were absent from the tracker record.</td>
+          <td class="wrap"><code>Reviews.extractReviews</code> now carries <code>eventTime</code> + <code>eventTimeSource</code> (pitch / play / observed) and pending rulings carry the play <code>startTime</code>; scoring changes have no payload timestamp, so the row says the clock is the first observed change rather than inventing one.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,startTime,endTime,result,eventType" target="_blank" rel="noopener">playByPlay `about.startTime` / `endTime`</a></td>
+          <td class="status-ok">Implemented; scoring-change clock honestly labelled</td>
+        </tr>
+        <tr>
+          <td>F1-8</td>
+          <td class="wrap">Official scoring pending / scoring changes kept separate and persistent</td>
+          <td class="wrap">Already separate (✏️ Scoring Changes tab, persisted via <code>feed-log.js</code> per date), untouched by this pass.</td>
+          <td class="wrap">No change to that subsystem — it is deliberately isolated from the alert path, as requested. Pending rulings now also carry their inning/at-bat/event time for the log.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/eventTypes" target="_blank" rel="noopener">eventTypes registry (`os_ruling_pending_*`)</a></td>
+          <td class="status-ok">Unchanged by design</td>
+        </tr>
+        <tr>
+          <td>F1-9</td>
+          <td class="wrap">Play-by-play <code>reviewDetails</code> empty object on some reviews</td>
+          <td class="wrap">Observed in the official payload: game 823088 at-bat 61 and 66 carry <code>"reviewDetails": {}</code> when requested without the leaf fields (the challenge prose stays in <code>result.description</code>). The app requests leaf fields and receives the populated object (confirmed above).</td>
+          <td class="wrap">No code change needed; recorded so a future reader does not mistake the empty object for missing data. If a payload really publishes an empty block the row says “no reviewDetails block — type and outcome unverified”.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,reviewDetails" target="_blank" rel="noopener">game/823088 playByPlay (empty block)</a> vs <a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">leaf projection (populated)</a></td>
+          <td class="status-flag">Flagged for review — behaviour depends on requested fields</td>
+        </tr>
+      </tbody>
+    </table>
+
     <p style="color:var(--muted);font-size:13px">
       Post-merge checks (session <code>bd815b0d</code>, 2026-12-07): <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED ·
       <code>npm test</code> → 69 passed, 0 failed (incl. 5 new regression checks in §[14]) ·

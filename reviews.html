@@ -36,8 +36,11 @@
     </div>
     <div id="date-label" class="date-label"></div>
     <div class="feed-controls">
-      <button id="sound-toggle-btn" class="btn btn-ghost" title="Toggle alert sound — a gentle raindrop chime for new challenges/reviews/boundary calls, official-scorer pending rulings and official scoring changes (not ABS), and the same chime whenever an active review could remove a run already on the scoreboard">🔇 Sound Off</button>
+      <button id="sound-toggle-btn" class="btn btn-ghost" title="Toggle alert sound. Turning it on plays the raindrop once so you can test it. One gentle raindrop chime per newly observed event: manager challenges, umpire/crew-chief reviews, boundary calls, official-scorer pending rulings and official scoring changes (routine ABS pitch challenges are silent), plus the same chime the moment an active review can remove a run already on the scoreboard.">🔇 Sound Off</button>
       <button id="notify-toggle-btn" class="btn btn-ghost" title="Toggle desktop notifications for run-at-risk reviews — a popup the moment an active review could take a run off the scoreboard">⚪ Run Alerts Off</button>
+      <button id="speed-btn" class="btn btn-ghost" title="Alert scan cadence. Balanced re-reads every live game every 250 ms (fastest alert). Quiet re-reads every 1 s to cut request volume. The 125 ms official status sweep runs in both modes.">⚡ Speed: Balanced (250 ms)</button>
+      <button id="latency-btn" class="btn btn-ghost" title="Measure the real StatsAPI round trip and the observed payload lag right now, instead of assuming a number.">⏱ Latency</button>
+      <span id="latency-out" class="latency-out is-hidden"></span>
       <button id="refresh-btn" class="btn">Refresh</button>
       <span class="countdown" id="countdown" title="Seconds until the next poll"></span>
       <div class="live-pill" title="Polling the MLB StatsAPI">
@@ -56,6 +59,8 @@
     <nav id="feed-tabs" class="tabs" aria-label="Filter feed"></nav>
 
     <section id="feed-list" class="feed-list" aria-live="polite"></section>
+
+    <section id="flagged-panel" class="flagged-wrap" aria-live="polite"></section>
 
     <div id="status-line" class="status-line"></div>
   </main>
@@ -76,7 +81,12 @@
       manager challenges; <code>gameData.absChallenges.away/home.usedSuccessful/usedFailed/remaining</code>
       for ABS) — never derived by counting feed events, and never zero-filled when a counter is
       absent (e.g. pre-ABS seasons). A used-counter that moves backwards between polls is flagged
-      as an irregularity on the affected rows instead of being corrected or hidden. The score tracker separates the observed call-on-field score,
+      as an irregularity, never corrected or hidden. Rows are ordered by the official MLB event
+      time carried in the payload — never by when this page retrieved the data — so the newest
+      event sits at the top and a later poll cannot shuffle older rows; retrieval time is shown
+      muted as “observed”. Audit notes (a before-review score that was never observed, a counter
+      that moved backwards) are listed in the ⚑ Flagged for review panel below the feed and in
+      the log, so the tracker itself stays clean. The score tracker separates the observed call-on-field score,
       conditional possibilities, and an attributable official score after resolution when exposed.
       Possibilities use only runs tied to the reviewed event and are not predictions of the ruling
       or runner placement.
