@@ -1,7 +1,35 @@
 # COORDINATION.md — shared task board
 
 Repo: `snapquast73-boop/PBP2` · Site: https://snapquast73-boop.github.io/PBP2/
-Updated 2026-12-07 by session **`arena-409ace60`** (branch `arena/409ace60-pbp2`).
+Updated 2026-12-09 by session **`arena-197a4d4a`** (branch `arena/197a4d4a-pbp2`).
+
+---
+
+## Claim — MLB Live PBP Alert Updates (2026-12-09) — session `arena-197a4d4a`
+
+Session ID `arena-197a4d4a`, branch `arena/197a4d4a-pbp2` (branched from `main` @ `95455b8`).
+Claimed before touching any file; no other session had an open claim on this board at claim
+time (every earlier PBP2 entry is `done`). Platform deviation, same as every prior session's
+F-001: Arena fixes this session to `arena/197a4d4a-pbp2` and forbids creating or pushing
+other branches, so the brief's `session-<id>/<task>` branch rule cannot be followed
+literally — all work happens on the Arena branch and is logged here.
+
+| Task | Status | Session | File scope |
+|---|---|---|---|
+| AU-1 Remove tracker bloat: the quoted `Before-review score was not observed …` note and any `Official payload: reviewType …`-style raw-field lines; repository-wide evidence search for the quoted strings | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/reviews.js`, `flagged.html` |
+| AU-2 Event timestamps: rows show the official event time (`about.startTime/endTime`, `playEvents[].startTime/endTime`), not the poll/retrieval time | in progress | `arena-197a4d4a` | `assets/js/reviews.js`, `assets/js/reviews-feed.js` |
+| AU-3 Replay-feed ordering: sort by official event time, newest first, deterministic ties; repaint only when rows actually change (fixes rows jumping on every poll) | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/feed-log.js` |
+| AU-4 Latency: keep the fastest cadence (250 ms live scan / 125 ms status sweep), schedule-hydrate refresh throttle, in-review fetch priority, 429 quiet-period handling | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `assets/js/api.js` |
+| AU-5 Alert sound: pleasant ~3 s raindrop chime, on/off toggle persisted, Test Sound button, chime for every alerted event (incl. ABS), queued follow-up inside the cooldown | in progress | `arena-197a4d4a` | `assets/js/reviews-feed.js`, `reviews.html`, `assets/css/style.css` |
+| AU-6 Game-state capture: before/after state (score, count, outs, pitcher, batter, inning) timestamped to the second from the official payload, persisted with each row | in progress | `arena-197a4d4a` | `assets/js/reviews.js`, `assets/js/reviews-feed.js` |
+| AU-7 Official Scoring separate section: isolated `ScoringLog` (localStorage + optional `/api/scoring-log`) + `scoring.html` page, persistent across refreshes, never wired to the alert sound | in progress | `arena-197a4d4a` | `assets/js/scoring-log.js`, `assets/js/scoring-page.js`, `scoring.html`, `server.mjs`, `reviews.html` |
+| AU-8 Repo line-by-line review + verification: every table row carries an official source link; unverified values blank and flagged; new Flagged section | in progress | `arena-197a4d4a` | `audit/alert-updates-2026-12-09.md`, `flagged.html`, `docs/verification-report.md` |
+| AU-9 Site organization: nav/landing links so every subpage (Scoreboard, Replay Feed, Scoring Log, Flagged) is reachable from every page; clean dashboard tables | in progress | `arena-197a4d4a` | `index.html`, `reviews.html`, `game.html`, `flagged.html`, `scoring.html`, `assets/css/style.css` |
+| AU-10 Tests: keep `npm test`, `node tests/run-all.mjs`, `tools/restoration-check.mjs` green; add regression checks for ordering, timestamps, sound, scoring log | in progress | `arena-197a4d4a` | `tools/smoke-test.mjs`, `tests/jsdom-render-test.mjs`, `tests/contract-check.mjs` |
+| AU-11 Integration: PR → `main`, merge, confirm GitHub Pages deploy, record here | in progress | `arena-197a4d4a` | `COORDINATION.md` |
+
+Completion record (sources, verification, irregularities) will be appended below when the
+tasks are done.
 
 ---
 
