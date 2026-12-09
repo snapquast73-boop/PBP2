@@ -1630,7 +1630,7 @@ node server.mjs                  # optional persistence backend (feed log + SSE)
         <tr>
           <td>PBP2-014</td>
           <td class="wrap">Exact review/ruling timestamp is absent for play-level review details (<code>823088:66:p:MC</code>)</td>
-          <td class="wrap">MLB's official response has <code>about.startTime</code> <code>2026-09-10T22:38:53.691Z</code>, <code>about.endTime</code> <code>2026-09-10T22:40:35.578Z</code>, and play-level <code>reviewDetails</code> (<code>MC</code>, not overturned, not in progress, <code>challengeTeamId: 140</code>). No separate timestamp is present in that <code>reviewDetails</code> object.</td>
+          <td class="wrap">MLB's official response gives play start time 2026-09-10T22:38:53.691Z and play end time 2026-09-10T22:40:35.578Z; its play-level review details are <code>MC</code>, not overturned, not in progress, <code>challengeTeamId: 140</code>. The review details contain no separate timestamp.</td>
           <td class="wrap">The feed now sorts on official event/play timestamps and labels this record's time <strong>Play end</strong>. This is the official containing-play end time, not a verified exact review instant. Exact challenge/ruling time remains unverified; do not infer it from retrieval time.</td>
           <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,about,atBatIndex,startTime,endTime,playEvents,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">Official MLB StatsAPI 823088 playByPlay</a> · <a href="audit/replay-feed-event-time-ordering-2026-12-09.md">event-time audit</a></td>
           <td class="status-flag">Flagged — needs review</td>
