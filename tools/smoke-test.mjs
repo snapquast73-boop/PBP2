@@ -1176,6 +1176,10 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
   async function rescanAnd(fn) {
     st.lastChimeAt = 0;
     st.soundOn = true;
+    /* AU-5's cooldown queue is a product feature, but its pending drain timer
+     * must not leak into a per-check chime baseline. */
+    st.chimeQueued = false;
+    if (st.chimeTimer) { clearTimeout(st.chimeTimer); st.chimeTimer = null; }
     w.ReplayFeed.scan();
     await new Promise((r) => setTimeout(r, 500));
     while (st.scanning) await new Promise((r) => setTimeout(r, 50));
@@ -1228,6 +1232,106 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
     st.primed = true;
     await rescanAnd((at) => assert(at > 0, 'primed scan must chime for a new resolved event'));
     st.primed = savedPrimed;
+  });
+
+  await check('AU-5: alert events inside the cooldown are queued, not dropped', async () => {
+    assert(typeof w.ReplayFeed.SOUND_COOLDOWN_MS === 'number' && w.ReplayFeed.SOUND_COOLDOWN_MS >= 3000,
+      'chime cooldown must cover the ~3s alert, got ' + w.ReplayFeed.SOUND_COOLDOWN_MS);
+    const keep = st.entries.filter((e) => !(e.review && e.review.code === 'NA'));
+    assert(keep.length < st.entries.length, 'expected an NA row to remove');
+    st.entries = keep;
+    st.soundOn = true;
+    st.lastChimeAt = Date.now(); /* cooldown active — the new alert cannot play yet */
+    st.chimeQueued = false;
+    w.ReplayFeed.scan();
+    await new Promise((r) => setTimeout(r, 500));
+    while (st.scanning) await new Promise((r) => setTimeout(r, 50));
+    assert(st.chimeQueued === true, 'an alert arriving inside the cooldown must be queued, not dropped');
+    st.soundOn = false;
+    st.chimeQueued = false;
+    st.lastChimeAt = 0;
+  });
+
+  await check('AU-5: 🔔 Test sound button exists and plays without enabling the toggle', () => {
+    const btn = doc.getElementById('sound-test-btn');
+    assert(btn, 'sound-test-btn missing from reviews.html');
+    st.soundOn = false;
+    btn.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+    const status = text(doc.getElementById('status-line'));
+    assert(/cannot play here|raindrop alert sound played/i.test(status),
+      'test button must report the cue result: ' + status);
+    assert(st.soundOn === false, 'testing the sound must not switch alerts on');
+  });
+
+  await check('AU-6: rows capture the official game state (score/count/outs/batter) at the event', () => {
+    const withBefore = st.entries.filter((e) => e.stateBefore);
+    assert(withBefore.length >= 1, 'at least one ingested entry must carry stateBefore, got ' + withBefore.length);
+    const sample = withBefore.find((e) => e.stateBefore.batter) || withBefore[0];
+    assert(sample.stateBefore.batter || sample.stateBefore.score || sample.stateBefore.count,
+      'stateBefore must be built from official payload fields: ' + JSON.stringify(sample.stateBefore));
+    assert(!('observedAt' in (sample.stateBefore || {})),
+      'stateBefore is official-payload state and must not carry a browser observation clock');
+    const resolved = st.entries.filter((e) => e.stateAfter && e.stateAfter.score);
+    assert(resolved.length >= 1, 'a resolved review must carry stateAfter with the official score');
+    assert(resolved.every((e) => typeof e.stateAfter.at === 'string'),
+      'stateAfter must honestly stamp when the state was captured (to the second)');
+    w.ReplayFeed.setFilter('all');
+    const html = text(doc.getElementById('feed-list'));
+    assert(html.includes('State before'), 'feed rows must render the captured before-state line');
+    assert(html.includes('State after'), 'resolved rows must render the after-state line');
+  });
+
+  await check('AU-7: scoring log writes are isolated from the alert feed log', () => {
+    const date = st.date;
+    const scoringKey = 'mlbp.scoringlog.' + date;
+    const feedKey = 'mlbp.feedlog.' + date;
+    const scoringRaw = w.localStorage.getItem(scoringKey);
+    assert(scoringRaw, 'scoring log must be persisted under its own key ' + scoringKey);
+    const scoringParsed = JSON.parse(scoringRaw);
+    assert(Array.isArray(scoringParsed.rows) && scoringParsed.rows.length >= 1,
+      'scoring log must contain the mirrored pending/scoring rows, got ' +
+      (scoringParsed.rows && scoringParsed.rows.length));
+    assert(scoringParsed.rows.every((r) => r.category === 'os_pending' || r.category === 'scoring_change'),
+      'scoring log must only ever hold pending/scoring rows: ' +
+      JSON.stringify(scoringParsed.rows.map((r) => r.category)));
+    assert(!scoringRaw.includes('"kind":"review"'),
+      'alert review rows must never leak into the scoring log');
+    const feedBefore = w.localStorage.getItem(feedKey);
+    assert(feedBefore, 'alert feed log must exist alongside the scoring log');
+    /* Clearing the scoring log must not touch the alert feed log. */
+    w.ScoringLog.clear(date);
+    assert(w.localStorage.getItem(feedKey) === feedBefore,
+      'clearing the scoring log must never modify the alert feed log');
+    const cleared = JSON.parse(w.localStorage.getItem(scoringKey));
+    assert(cleared.rows.length === 0 && cleared.clearedIds.length >= 1,
+      'scoring clear must persist with dismissed ids so live polls do not re-add rows');
+    /* Re-recording a dismissed id must respect the dismissal. */
+    const dismissedId = cleared.clearedIds[0];
+    assert(dismissedId, 'clear must persist the dismissed ids');
+    w.ScoringLog.record(date, [{ id: dismissedId, category: 'os_pending', gamePk: 1 }]);
+    const reRecorded = JSON.parse(w.localStorage.getItem(scoringKey));
+    assert(!reRecorded.rows.some((r) => r.id === dismissedId),
+      'record must respect clearedIds');
+    assert(w.localStorage.getItem(feedKey) === feedBefore,
+      'scoring-log writes must never modify the alert feed log');
+  });
+
+  await check('AU-7: scoring.html renders the isolated log (tabs, table, no alert sound)', async () => {
+    const sDom = await boot('scoring.html', {
+      query: '?date=2026-09-15',
+      beforeParse(w2) { w2.localStorage.clear(); },
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    const sdoc = sDom.window.document;
+    assert(sDom.window.ScoringPage, 'ScoringPage global missing');
+    assert(sdoc.getElementById('scoring-table-wrap'), 'scoring table wrap missing');
+    assert(sdoc.querySelectorAll('#scoring-tabs .tab-btn').length === 4,
+      'expected 4 scoring tabs, got ' + sdoc.querySelectorAll('#scoring-tabs .tab-btn').length);
+    assert(!sdoc.getElementById('sound-toggle-btn'),
+      'the scoring page must not carry the alert-sound controls (separate from the alert system)');
+    const status = text(sdoc.getElementById('scoring-status'));
+    assert(/own isolated log/.test(status), 'status line missing: ' + status);
+    sDom.window.close();
   });
 
   await check('G-3: runs-at-risk chime fires once per review, then never again', async () => {

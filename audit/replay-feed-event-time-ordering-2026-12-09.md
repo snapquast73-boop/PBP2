@@ -28,3 +28,9 @@ Inspected MLB's official `GET /api/v1/game/823088/playByPlay` response with the 
 ## Flagged item
 
 `PBP2-014` on [`flagged.html`](../flagged.html): MLB's inspected play-level review shape does not expose the exact review/ruling timestamp as a separate field. Until MLB exposes one, the page accurately labels the containing play's official end time rather than presenting it as the exact review instant.
+
+## Follow-up (2026-12-09 session): official snapshot timecodes
+
+- `https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/timestamps` returns the official UTC snapshot timecode array for the game (verified: `20260910_174004` … `20260910_224320`).
+- `https://statsapi.mlb.com/api/v1.1/game/823088/feed/live/diffPatch?startTimecode=20260910_224025` streams official RFC 6902 patches; the MC `reviewDetails` for play 66 first appears at timecode **`20260910_224035`** — 3 s after the play end time `22:40:35.578Z`. This is the official publication instant of the review details, recorded as evidence for PBP2-014/PBP2-018; not wired into polling.
+- Full review: `audit/line-by-line-review-2026-12-09.md`.

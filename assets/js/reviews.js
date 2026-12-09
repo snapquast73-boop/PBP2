@@ -284,6 +284,20 @@
     return about.endTime ? 'Play end' : (about.startTime ? 'Play start' : '');
   }
 
+  /* Official count/outs for a play, exactly as published (never zero-filled). */
+  function normalizeCount(count) {
+    if (!count || typeof count !== 'object') return null;
+    var out = {};
+    var known = false;
+    ['balls', 'strikes', 'outs'].forEach(function (key) {
+      if (typeof count[key] === 'number' && isFinite(count[key])) {
+        out[key] = count[key];
+        known = true;
+      }
+    });
+    return known ? out : null;
+  }
+
   function challengerLabel(side, teams, gamePk) {
     if (side === 'away' || side === 'home') {
       var team = teams && teams[side];
@@ -432,6 +446,7 @@
           halfInning: halfInning,
           inningLabel: halfInningLabel(play),
           eventIndex: eventIndex,
+          count: normalizeCount(play.count),
           battingSide: battingSide,
           batter: {
             id: (play.matchup && play.matchup.batter && play.matchup.batter.id) || null,
@@ -501,6 +516,7 @@
             inning: Number(about.inning) || null,
             halfInning: about.halfInning || null,
             inningLabel: halfInningLabel(play),
+            count: normalizeCount(play.count),
             battingSide: String(about.halfInning || '').toLowerCase().indexOf('top') === 0 ? 'away' : 'home',
             batter: { id: (play.matchup && play.matchup.batter && play.matchup.batter.id) || null, name: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '' },
             pitcher: { id: (play.matchup && play.matchup.pitcher && play.matchup.pitcher.id) || null, name: (play.matchup && play.matchup.pitcher && play.matchup.pitcher.fullName) || '' },
@@ -566,9 +582,14 @@
           reviewedCall: '',
           reviewedEventDescription: '',
         },
+        /* Structured inning fields (AU-6): consumed by row renderers that need
+         * a "Top 7" label without re-parsing the ordinal string. */
+        inning: Number(about.inning) || null,
+        halfInning: about.halfInning || null,
         inningLabel: halfInningLabel(play),
         eventType: res.eventType,
         description: res.description || '',
+        count: normalizeCount(play.count),
         batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
         pitcher: (play.matchup && play.matchup.pitcher && play.matchup.pitcher.fullName) || '',
         score: scoreOf(play, meta && meta.feed),
@@ -606,6 +627,7 @@
       isHit: isHitEvent(res.eventType),
       errors: errors,
       inningLabel: halfInningLabel(play),
+      count: normalizeCount(count),
       eventTime: officialEventTime(play, null),
       eventTimeLabel: officialEventTimeLabel(play, null),
       batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',

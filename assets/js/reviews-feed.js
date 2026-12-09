@@ -81,6 +81,10 @@
     soundOn: false,
     notifyOn: false,
     lastChimeAt: 0,
+    chimeQueued: false,
+    chimeTimer: null,
+    bootstrapped: false,
+    lastScheduleAt: 0,
     lastScanAt: 0,
     /* False until the first full scan of the selected date completes: a first
      * visit must not fire a chime for every event already in the payload —
@@ -589,6 +593,8 @@
         firstSeenLabel: MLB.formatGameTime(game.gameDate),
       };
 
+      var wasInProgress = !!(existing && existing.review && existing.review.inProgress);
+      var prevOutcome = existing && existing.review ? existing.review.outcome : null;
       var isNew = upsertEntry(entry);
       /* Always operate on the stored entry: upsertEntry merges into the
        * existing object, so flags like `warned` live there. */
@@ -612,6 +618,12 @@
        * progress, so opening the page over a finished slate never fires a
        * barrage of alerts for events that already happened. */
       if (isNew && (state.primed || review.inProgress)) chime('review');
+      else if ((wasInProgress && !review.inProgress) ||
+               (prevOutcome && review.outcome && prevOutcome !== review.outcome)) {
+        /* A live outcome change (Stands → Overturned etc.) is an alerted event
+         * too; the first scan of an archived date stays silent. */
+        if (state.primed) chime('resolution');
+      }
       if (review.runsAtRiskCount > 0 && !entry.warned) {
         /* "whenever an active review could remove a run" — chime the moment
          * the condition first becomes visible (including mid-review), then
@@ -719,13 +731,14 @@
 
     diff.changes.forEach(function (change) {
       change.id = game.gamePk + ':' + change.atBatIndex + ':scoring-change';
+      var changeId = change.id;
       change.gamePk = game.gamePk;
       change.officialWording = change.from && change.from.eventType
         ? (change.from.eventType.replace(/_/g, ' ') + ' → ' + String(change.to && change.to.eventType || '').replace(/_/g, ' '))
         : '';
       mirroredChanges.push(change);
       var isNewChange = upsertEntry({
-        id: game.gamePk + ':' + change.atBatIndex + ':scoring-change',
+        id: changeId,
         kind: 'scoring_change',
         gamePk: game.gamePk,
         matchupLabel: UI.abbr(teams.away) + ' @ ' + UI.abbr(teams.home),
@@ -782,6 +795,7 @@
       }
     });
 
+
     diff.edits.forEach(function (edit) {
       noteIrregularity(game.gamePk, 'Play ' + edit.atBatIndex + ' edited without reclassification (' +
         edit.inningLabel + ') — flagged, not corrected.');
@@ -820,6 +834,19 @@
     mirrorScoringRows(pending, mirroredChanges, teams, gameState, zone);
   }
 
+  /* Fetch priority: a game with a review under way (or an official review
+   * status) is polled before routine live games, so challenge/review/scoring
+   * alerts get the fastest possible path through the concurrency pool. */
+  function reviewPriority(game) {
+    var pk = game && game.gamePk;
+    var active = state.entries.some(function (e) {
+      return e && e.gamePk === pk && e.review && e.review.inProgress;
+    });
+    if (active) return 2;
+    if (game && Reviews.statusReview(game.status)) return 1;
+    return 0;
+  }
+
   function scan() {
     if (state.scanning) return;
     if (document.hidden) { scheduleScan(1000); return; }
@@ -838,6 +865,7 @@
         state.games = flattenGames(payload);
         var now = Date.now();
         var due = state.games.filter(function (g) { return shouldFetch(g, now); });
+        due.sort(function (a, b) { return reviewPriority(b) - reviewPriority(a); });
         state.scanError = null;
         if (!due.length) {
           state.primed = true;
@@ -869,6 +897,9 @@
         if (scanSeq !== state.dateSeq || scanDate !== state.date) return;
         state.scanning = false;
         state.lastScanAt = Date.now();
+        /* First completed scan of a date: from here on, new events may chime
+         * (the opening scan of an archived slate stays silent). */
+        state.primed = true;
         scheduleScan(SCAN_MS);
       });
   }
@@ -890,6 +921,11 @@
       var games = flattenGames(payload);
       var countersChanged = false;
       games.forEach(function (g) {
+        /* AU-4: merge the lean status into the throttled hydrated slate in
+         * place, so the 250 ms scan sees fresh Live/Final/Preview states
+         * between full schedule refreshes without re-downloading it. */
+        var known = state.games.find(function (x) { return x.gamePk === g.gamePk; });
+        if (known) known.status = g.status;
         /* Official manager-challenge counters arrive in the same slate payload,
          * so they stay fresh at no extra request. */
         if (g.review) {
@@ -1024,18 +1060,6 @@
     return true;
   }
 
-  /* Alert for a new tracked event. Honours the on/off toggle, so the toggle
-   * genuinely silences alerts; the cooldown stops a burst of simultaneous
-   * events from turning into a machine-gun of chimes. */
-  function chime(reason) {
-    if (!state.soundOn) return;
-    var now = Date.now();
-    if (now - state.lastChimeAt < SOUND_COOLDOWN_MS) return;
-    state.lastChimeAt = now;
-    playRaindrop();
-    state.lastChimeReason = reason || '';
-  }
-
   /* Manual test: plays even when the toggle is off, so the user can confirm
    * the browser can actually make sound, then reports the result in the
    * status line. */
@@ -1049,6 +1073,36 @@
     statusLine('🔊 Raindrop alert sound played (' + (CUE_MS / 1000).toFixed(1) + ' s). ' +
       (state.soundOn ? 'Alerts are ON.' : 'Alerts are OFF — turn them on to hear new events.'));
     return true;
+  }
+
+  /* Chime gate: every alerted event makes a sound. Events that arrive while a
+   * chime is already playing are queued (one follow-up) instead of dropped, so
+   * two alerts never overlap into one muddy sound and no alert is silent. */
+  function chime(reason, opts) {
+    opts = opts || {};
+    var force = opts.force === true;
+    if (!force && !state.soundOn) return;
+    var now = Date.now();
+    if (!force && now - state.lastChimeAt < SOUND_COOLDOWN_MS) {
+      state.chimeQueued = true;
+      if (!state.chimeTimer) {
+        state.chimeTimer = setTimeout(function () {
+          state.chimeTimer = null;
+          if (state.chimeQueued) {
+            state.chimeQueued = false;
+            if (state.soundOn) {
+              state.lastChimeAt = Date.now();
+              state.lastChimeReason = reason || '';
+              playRaindrop();
+            }
+          }
+        }, SOUND_COOLDOWN_MS);
+      }
+      return;
+    }
+    state.lastChimeAt = Date.now();
+    state.lastChimeReason = reason || '';
+    playRaindrop();
   }
 
   function notifyRunAtRisk(review, teams) {
@@ -1292,6 +1346,56 @@
       'Event ' + UI.esc(text) + ' · observed ' + UI.esc(observed) + '</time>';
   }
 
+  /* Compact official game-state line (AU-6): score · count · outs · inning ·
+   * batter vs pitcher, all from the payload, stamped with the official event
+   * time (already shown in the row header) — never with the poll clock. */
+  function stateEventText(s) {
+    if (!s) return '';
+    var bits = [];
+    if (s.score && typeof s.score.away === 'number' && typeof s.score.home === 'number') {
+      bits.push(s.score.away + '–' + s.score.home);
+    }
+    var countBits = [];
+    if (s.count && typeof s.count.balls === 'number' && typeof s.count.strikes === 'number') {
+      countBits.push(s.count.balls + '-' + s.count.strikes + ' count');
+    }
+    var outs = typeof s.outs === 'number' ? s.outs
+      : (s.count && typeof s.count.outs === 'number' ? s.count.outs : null);
+    if (outs !== null) countBits.push(outs + ' out' + (outs === 1 ? '' : 's'));
+    if (countBits.length) bits.push(countBits.join(' · '));
+    if (s.inningLabel) bits.push(s.inningLabel);
+    if (s.batter) bits.push(s.batter + (s.pitcher ? ' vs ' + s.pitcher : ''));
+    return bits.join(' · ');
+  }
+
+  function stateLineHtml(entry) {
+    var out = '';
+    var beforeText = stateEventText(entry.stateBefore);
+    if (beforeText) {
+      out += '<div class="feed-sub state-line">State at event: ' + UI.esc(beforeText) + '</div>';
+    }
+    var after = entry.stateAfter;
+    if (after) {
+      var afterBits = [];
+      if (after.score && typeof after.score.away === 'number' && typeof after.score.home === 'number') {
+        afterBits.push(after.score.away + '–' + after.score.home);
+      }
+      if (after.outcome) afterBits.push(after.outcome);
+      var observed = '';
+      if (after.observedAt) {
+        var d = new Date(after.observedAt);
+        if (!isNaN(d.getTime())) {
+          observed = ' (observed ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ')';
+        }
+      }
+      if (afterBits.length) {
+        out += '<div class="feed-sub state-line">After ruling: ' + UI.esc(afterBits.join(' · ')) +
+          UI.esc(observed) + '</div>';
+      }
+    }
+    return out;
+  }
+
   function renderRow(entry) {
     var r = entry.review || {};
     var tracker = entry.scoreTracker || {};
@@ -1434,6 +1538,10 @@
       });
   }
 
+  /* Render signature: every field the visible DOM depends on, in row order.
+   * `lastSeen` is deliberately excluded — it changes on every poll for every
+   * row, and repainting on it made the feed jump around even when nothing the
+   * user could see had changed. A poll that adds nothing new is invisible. */
   function entriesSignature() {
     /* Content-based render signature: re-render only when tracked data actually
      * changed (never on polling alone), but include every field a row shows —
@@ -1583,6 +1691,10 @@
     state.primed = false;
     state.log = null;
     state.lastRenderSignature = '';
+    /* A new date is a fresh slate: the opening scan of an archived date stays
+     * silent (see the first-scan guard) and any queued cooldown alert is dropped. */
+    state.primed = false;
+    state.chimeQueued = false;
     syncNav();
     render();
     FeedLog.closeStream();
@@ -1714,6 +1826,8 @@
     SCAN_MS: SCAN_MS,
     STATUS_SWEEP_MS: STATUS_SWEEP_MS,
     FETCH_CONCURRENCY: FETCH_CONCURRENCY,
+    SOUND_COOLDOWN_MS: SOUND_COOLDOWN_MS,
+    FEED_SCHEDULE_FIELDS: FEED_SCHEDULE_FIELDS,
   };
 
   if (document.readyState === 'loading') {

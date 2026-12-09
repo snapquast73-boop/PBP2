@@ -587,6 +587,7 @@ const server = http.createServer((req, res) => {
   if (safePath === '/' || safePath === '') safePath = '/index.html';
   if (safePath === '/reviews') safePath = '/reviews.html';
   if (safePath === '/game') safePath = '/game.html';
+  if (safePath === '/scoring') safePath = '/scoring.html';
 
   const filePath = path.join(REPO_DIR, safePath);
 

@@ -291,6 +291,20 @@ console.log(`jsdom-render-test: ${LIVE ? 'LIVE official API' : 'fixtures'} mode`
   close();
 }
 
+/* 3b. Official Scoring Log page (isolated from the Replay Feed alerts). */
+{
+  const { doc, errors, close, window } = await render('scoring.html', { query: '?date=2026-08-28', wait: 400 });
+  check('scoring: table wrap rendered', !!doc.getElementById('scoring-table-wrap'));
+  check('scoring: four filter tabs rendered', doc.querySelectorAll('#scoring-tabs .tab-btn').length === 4,
+    String(doc.querySelectorAll('#scoring-tabs .tab-btn').length));
+  check('scoring: ScoringPage controller attached', !!window.ScoringPage);
+  check('scoring: picker holds the requested date', (doc.querySelector('#scoring-date-picker') || {}).value === '2026-08-28',
+    String((doc.querySelector('#scoring-date-picker') || {}).value));
+  check('scoring: no alert-sound controls on this page', !doc.getElementById('sound-toggle-btn'));
+  check('scoring: no uncaught errors', errors.length === 0, errors.join(' | '));
+  close();
+}
+
 /* 4. 404 */
 {
   const { doc, errors, close } = await render('404.html', { wait: 100 });

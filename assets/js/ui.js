@@ -185,6 +185,29 @@
       (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
   }
 
+  /* Local wall-clock time with seconds for an ISO-8601 event timestamp. */
+  function formatTimestamp(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  }
+
+  /* ISO-8601 UTC truncated to the second — the machine-readable tooltip. */
+  function formatUtcIsoSeconds(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toISOString().replace(/\.\d+Z$/, 'Z');
+  }
+
+  /* "Top 7" / "Bot 9" from the official inning + halfInning fields. */
+  function inningLabel(inning, halfInning) {
+    if (!inning) return '';
+    var word = String(halfInning || '').toLowerCase().indexOf('bottom') === 0 ? 'Bot' : 'Top';
+    return word + ' ' + inning;
+  }
+
   global.UI = {
     LOGO_BASE: LOGO_BASE,
     TEAM_ABBR: TEAM_ABBR,
@@ -202,5 +225,8 @@
     occupancyFromLinescore: occupancyFromLinescore,
     statusMeta: statusMeta,
     chip: chip,
+    formatTimestamp: formatTimestamp,
+    formatUtcIsoSeconds: formatUtcIsoSeconds,
+    inningLabel: inningLabel,
   };
 }(window));
