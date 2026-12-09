@@ -1197,14 +1197,37 @@ console.log('\n[13] reference-parity fixes (session 6e2a58d9: G-2…G-5, G-9)');
     await rescanAnd((at) => assert(at > 0, 'new pending ruling did not chime'));
   });
 
-  await check('G-3: routine ABS pitch challenges never chime (uploaded button title)', async () => {
+  /* 2026-12-09 user note supersedes the uploaded button title's "(not ABS)":
+   * the alert sound must fire for every event kind that shows up in the alert
+   * feed, ABS pitch challenges included (deviation flagged on flagged.html §18). */
+  await check('E-5: new ABS pitch challenges chime (2026-12-09 alert-sound note)', async () => {
     const keep = st.entries.filter((e) => !(e.review && e.review.isABS));
     assert(keep.length < st.entries.length, 'expected an ABS row in fixtures');
     st.entries = keep;
     await rescanAnd((at) => {
-      assert(at === 0, 'routine ABS row must not chime, got lastChimeAt=' + at);
+      assert(at > 0, 'new ABS row must chime, got lastChimeAt=' + at);
       assert(st.entries.some((e) => e.review && e.review.isABS), 'ABS row should still be tracked');
     });
+  });
+
+  await check('E-5: first scan of a date suppresses chimes for already-resolved events (only in-progress reviews alert)', async () => {
+    /* Simulate a fresh first visit: primed=false means the first full scan has
+     * not completed yet — resolved rows discovered then must stay silent.
+     * The MD fixture is a resolved manager challenge (inProgress: false). */
+    const md = st.entries.find((e) => e.review && e.review.code === 'MD' && !e.review.inProgress);
+    assert(md, 'expected a resolved MD row in fixtures');
+    st.entries = st.entries.filter((e) => e !== md);
+    const savedPrimed = st.primed;
+    st.primed = false;
+    await rescanAnd((at) => {
+      assert(at === 0, 'first-scan resolved event must not chime, got lastChimeAt=' + at);
+      assert(st.entries.some((e) => e.review && e.review.code === 'MD'), 'MD row should still be tracked');
+    });
+    /* Once primed, the same event class chimes normally on later scans. */
+    st.entries = st.entries.filter((e) => !(e.review && e.review.code === 'MD'));
+    st.primed = true;
+    await rescanAnd((at) => assert(at > 0, 'primed scan must chime for a new resolved event'));
+    st.primed = savedPrimed;
   });
 
   await check('G-3: runs-at-risk chime fires once per review, then never again', async () => {
@@ -1441,7 +1464,126 @@ console.log('\n[14] PBP2 live-readiness regression checks (PBP2-003..008)');
   dom.window.close();
 }
 
-console.log('\n[15] session arena-90f895b4: official wording/time, scoring log, sound test (R2-R8)');
+console.log('\n[15] 2026-12-09 alert updates by session efe67108 (E-2 ordering, E-3 note removal, E-4 lean scan, E-5 first-scan suppression, E-6 state capture)');
+{
+  /* E-4: the feed scan must use the lean schedule projection. */
+  const seenUrls = [];
+  const recFetch = (url) => { seenUrls.push(String(url)); return routeFetch(url); };
+  const leanDom = await boot('reviews.html', { query: '?date=2026-09-15', fetchImpl: recFetch, beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 900));
+
+  await check('E-4: feed scan polls the lean schedule projection (hydrate=review, fields, no probablePitcher)', () => {
+    const scheduleUrls = seenUrls.filter((u) => u.includes('/schedule?'));
+    assert(scheduleUrls.length > 0, 'no schedule requests recorded');
+    assert(scheduleUrls.some((u) => u.includes('hydrate=review') && u.includes('fields=') && u.includes('gamePk')),
+      'lean schedule URL missing: ' + scheduleUrls[0]);
+    assert(!scheduleUrls.some((u) => u.includes('probablePitcher') || u.includes('linescore,decisions')),
+      'scan must not request the full scoreboard hydration');
+  });
+
+  await check('E-3: no "Before-review score was not observed" note is emitted or rendered', () => {
+    const st = leanDom.window.ReplayFeed.state;
+    const notes = Object.keys(st.irregularities).flatMap((pk) => st.irregularities[pk]);
+    assert(!notes.some((n) => n.includes('Before-review score was not observed')),
+      'legacy note reappeared: ' + JSON.stringify(notes));
+    leanDom.window.ReplayFeed.setFilter('all');
+    const html = text(leanDom.window.document.getElementById('feed-list'));
+    assert(!html.includes('Before-review score was not observed'), 'note rendered in feed: ' + html.slice(0, 300));
+  });
+
+  await check('E-3: a persisted legacy note is dropped on restore (never re-rendered)', async () => {
+    const legacyKey = 'mlbp.feedlog.2026-09-15';
+    const legacy = {
+      v: 1, date: '2026-09-15', savedAt: Date.now(), entries: [], order: [], snapshots: {},
+      irregularities: { 823109: ['Before-review score was not observed for 823109:66:p:MC (page opened after the ruling).'] },
+      grace: {}, settled: [],
+    };
+    const legDom = await boot('reviews.html', {
+      query: '?date=2026-09-15',
+      beforeParse(w) { w.localStorage.clear(); w.localStorage.setItem(legacyKey, JSON.stringify(legacy)); },
+    });
+    await new Promise((r) => setTimeout(r, 700));
+    const st = legDom.window.ReplayFeed.state;
+    const notes = Object.keys(st.irregularities).flatMap((pk) => st.irregularities[pk]);
+    assert(!notes.some((n) => n.includes('Before-review score was not observed')),
+      'legacy note survived adoptLog: ' + JSON.stringify(notes));
+    legDom.window.close();
+  });
+
+  await check('E-2: rows order newest official event time first; rows without a timestamp follow', async () => {
+    const st = leanDom.window.ReplayFeed.state;
+    leanDom.window.ReplayFeed.state.entries.push(
+      {
+        id: 'ord:1:a', kind: 'review', gamePk: 823109, matchupLabel: 'AAA @ BBB',
+        eventTime: '2026-09-15T20:00:00.000Z', eventTimeLabel: 'Play end', firstSeen: 1, lastSeen: 1,
+        review: { typeLabel: 'Manager Challenge', outcome: 'Stands', inProgress: false, isABS: false, family: 'manager', inningLabel: 'Top 1', batter: {}, pitcher: {} },
+        scoreTracker: {},
+      },
+      {
+        id: 'ord:2:b', kind: 'review', gamePk: 823109, matchupLabel: 'CCC @ DDD',
+        eventTime: '2026-09-15T23:00:00.000Z', eventTimeLabel: 'Play end', firstSeen: 2, lastSeen: 2,
+        review: { typeLabel: 'Umpire Review', outcome: 'Stands', inProgress: false, isABS: false, family: 'umpire', inningLabel: 'Bot 9', batter: {}, pitcher: {} },
+        scoreTracker: {},
+      },
+      {
+        id: 'ord:3:c', kind: 'review', gamePk: 823109, matchupLabel: 'EEE @ FFF',
+        eventTime: null, firstSeen: Date.now(), lastSeen: Date.now(),
+        review: { typeLabel: 'Manager Challenge', outcome: 'Stands', inProgress: false, isABS: false, family: 'manager', inningLabel: '', batter: {}, pitcher: {} },
+        scoreTracker: {},
+      },
+    );
+    leanDom.window.ReplayFeed.setFilter('all');
+    const doc = leanDom.window.document;
+    const labels = [...doc.querySelectorAll('#feed-list .feed-top a[href*="game.html"] b')].map((b) => b.textContent.trim());
+    const idxB = labels.indexOf('CCC @ DDD');
+    const idxA = labels.indexOf('AAA @ BBB');
+    const idxC = labels.indexOf('EEE @ FFF');
+    assert(idxA >= 0 && idxB >= 0 && idxC >= 0, 'seeded rows missing: ' + labels.join(' | '));
+    assert(idxB < idxA, 'later event time must sort first: ' + labels.join(' | '));
+    assert(idxA < idxC, 'rows without an official timestamp must follow timestamped rows: ' + labels.join(' | '));
+    leanDom.window.ReplayFeed.state.entries = leanDom.window.ReplayFeed.state.entries.filter((e) => !String(e.id).startsWith('ord:'));
+    leanDom.window.ReplayFeed.setFilter('all');
+  });
+
+  leanDom.window.close();
+
+  /* E-6: before/after official game-state capture, stamped to the second. */
+  const capDom = await boot('reviews.html', { query: '?date=2026-09-15', beforeParse(w) { w.localStorage.clear(); } });
+  await new Promise((r) => setTimeout(r, 900));
+
+  await check('E-6: in-progress review captures the official before-state; resolved review captures the after-state (to the second)', () => {
+    const st = capDom.window.ReplayFeed.state;
+    const na = st.entries.find((e) => e.review && e.review.code === 'NA' && e.review.inProgress);
+    assert(na && na.stateBefore, 'in-progress NA row missing stateBefore');
+    assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(na.stateBefore.at),
+      'stateBefore.at must be second-precision ISO: ' + na.stateBefore.at);
+    assert(na.stateBefore.wording === 'Tag play under review.',
+      'stateBefore must keep the exact official wording: ' + JSON.stringify(na.stateBefore.wording));
+    const md = st.entries.find((e) => e.review && e.review.code === 'MD');
+    assert(md && md.stateAfter, 'resolved MD row missing stateAfter');
+    assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(md.stateAfter.at),
+      'stateAfter.at must be second-precision ISO: ' + md.stateAfter.at);
+    assert(md.stateAfter.wording === 'Trap play in outfield, call stands.',
+      'stateAfter must keep the exact official wording: ' + JSON.stringify(md.stateAfter.wording));
+    assert(md.stateAfter.score && md.stateAfter.score.away === 3 && md.stateAfter.score.home === 3,
+      'stateAfter must carry the official score: ' + JSON.stringify(md.stateAfter.score));
+    const pendingRow = st.entries.find((e) => e.kind === 'pending');
+    assert(pendingRow && pendingRow.stateBefore, 'pending ruling missing stateBefore');
+    assert(pendingRow.stateBefore.score && pendingRow.stateBefore.score.away === 3,
+      'pending stateBefore must carry the official score: ' + JSON.stringify(pendingRow.stateBefore));
+  });
+
+  await check('E-6: state snapshots render on the feed rows', () => {
+    capDom.window.ReplayFeed.setFilter('all');
+    const html = text(capDom.window.document.getElementById('feed-list'));
+    assert(html.includes('State before'), 'State before line missing from rows');
+    assert(html.includes('State after'), 'State after line missing from rows');
+  });
+
+  capDom.window.close();
+}
+
+console.log('\n[16] session arena-90f895b4: official wording/time, scoring log, sound test (R2-R8)');
 {
   /* A play with a manager challenge whose official instant and state are
    * published, plus a pending official-scorer ruling, plus a play that

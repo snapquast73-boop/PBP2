@@ -29,6 +29,7 @@
     </div>
     <a class="btn btn-ghost" href="index.html">← Scoreboard</a>
     <a class="btn btn-ghost" href="scoring.html" title="Separate persistent log of official-scorer pending rulings and scoring changes">📒 Official Scoring Log</a>
+    <a class="btn btn-ghost" href="flagged.html" title="Verification log and unverified items">⚑ Flagged</a>
     <div class="date-nav">
       <button class="btn btn-ghost" onclick="ReplayFeed.prevDay()" title="Previous day">←</button>
       <input type="date" id="date-picker" onchange="ReplayFeed.pickDate()" aria-label="Game date">
@@ -37,7 +38,7 @@
     </div>
     <div id="date-label" class="date-label"></div>
     <div class="feed-controls">
-      <button id="sound-toggle-btn" class="btn btn-ghost" title="Toggle alert sound — a gentle ~2.6 s raindrop cue for new challenges/reviews/boundary calls, official-scorer pending rulings and official scoring changes (not routine ABS pitch challenges), and the same cue whenever an active review could remove a run already on the scoreboard">🔇 Sound Off</button>
+      <button id="sound-toggle-btn" class="btn btn-ghost" title="Toggle alert sound — a gentle ~2.6 s raindrop cue for new challenges/reviews/boundary calls, official-scorer pending rulings, official scoring changes and ABS pitch challenges, and the same cue whenever an active review could remove a run already on the scoreboard">🔇 Sound Off</button>
       <button id="sound-test-btn" class="btn btn-ghost" title="Play the alert sound now to check that this browser can hear it — works whether alerts are on or off">🔔 Test sound</button>
       <button id="notify-toggle-btn" class="btn btn-ghost" title="Toggle desktop notifications for run-at-risk reviews — a popup the moment an active review could take a run off the scoreboard">⚪ Run Alerts Off</button>
       <button id="refresh-btn" class="btn">Refresh</button>

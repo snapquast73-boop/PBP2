@@ -195,6 +195,18 @@
     return null;
   }
 
+  /* Official pitch count + outs on a play (`play.count`), read verbatim for the
+   * before/after game-state capture. Absent fields stay absent — never 0-filled. */
+  function countOf(play) {
+    var c = (play && play.count) || null;
+    if (!c) return null;
+    var out = {};
+    if (typeof c.balls === 'number' && isFinite(c.balls)) out.balls = c.balls;
+    if (typeof c.strikes === 'number' && isFinite(c.strikes)) out.strikes = c.strikes;
+    if (typeof c.outs === 'number' && isFinite(c.outs)) out.outs = c.outs;
+    return Object.keys(out).length ? out : null;
+  }
+
   function outcomeLabel(details) {
     if (!details) return 'Unknown';
     if (details.inProgress === true) return 'Under review';
@@ -444,6 +456,7 @@
           possibleScore: possible,
           runsAtRisk: runs,
           runsAtRiskCount: runs.length,
+          count: countOf(play),
           absPitchNumber: absIndex === null ? null : pitchNumberOf(events, absIndex),
           absCountBefore: absIndex === null ? null : countBefore(events, absIndex),
           absCountAfter: absIndex === null ? null : countAfter(events, absIndex),
@@ -505,6 +518,7 @@
             possibleScore: null,
             runsAtRisk: [],
             runsAtRiskCount: 0,
+            count: countOf(play),
             absPitchNumber: null,
             absCountBefore: null,
             absCountAfter: null,
@@ -558,6 +572,7 @@
         batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
         pitcher: (play.matchup && play.matchup.pitcher && play.matchup.pitcher.fullName) || '',
         score: scoreOf(play, meta && meta.feed),
+        count: countOf(play),
         teams: (meta && meta.teams) || null,
         source: 'GET /api/v1/eventTypes — os_ruling_pending_primary / os_ruling_pending_prior (' +
           (res.eventType === PENDING_RULING_TYPES[0] ? 'primary' : 'prior') + ')',
@@ -801,6 +816,7 @@
     runsForEvent: runsForEvent,
     runsScoredInPlay: runsScoredInPlay,
     scoreOf: scoreOf,
+    countOf: countOf,
     extractReviews: extractReviews,
     pendingRulings: pendingRulings,
     isPendingRuling: isPendingRuling,

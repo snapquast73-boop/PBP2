@@ -17,6 +17,7 @@
     </div>
     <a class="btn btn-ghost" href="index.html">← Scoreboard</a>
     <a class="btn btn-feed" href="reviews.html">🚨 Replay Feed</a>
+    <a class="btn btn-ghost" href="scoring.html" title="Persistent official-scorer pending rulings and scoring changes log">✍️ Scoring Log</a>
   </header>
 
   <main class="flagged-main">
@@ -1771,6 +1772,65 @@ AD
         </tr>
       </tbody>
     </table>
+    <h2 id="pbp2-alert-updates-efe67108">20. 2026-12-09 alert-update pass — verification &amp; flagged items (session <code>arena-efe67108-pbp2</code>)</h2>
+    <p style="color:var(--muted);font-size:13px;max-width:900px">
+      Line-by-line record of tasks <code>E1</code>–<code>E11</code> against official sources.
+      Full evidence: <a href="audit/efe67108-alert-updates-2026-12-09.md">audit/efe67108-alert-updates-2026-12-09.md</a>.
+      Verified rows link the official endpoint that was actually fetched on 2026-12-09; flagged
+      rows state plainly what could not be verified — <strong>no value is inferred</strong>.
+    </p>
+    <table class="verify">
+      <thead>
+        <tr><th>ID</th><th>Finding</th><th>Evidence</th><th>Status / resolution</th><th>Official source</th><th>State</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>E19-1</td>
+          <td class="wrap">Alert sound for ABS pitch challenges deviates from the uploaded README's “(not ABS)” Test Sound description</td>
+          <td class="wrap">The 2026-12-09 request says the sound must play “for all events that we want to be alerted to and that shows up in the alert feed”; ABS rows appear in the alert feed, so the merged product chimes them (first time only, same 3.5 s cooldown as every other event).</td>
+          <td class="wrap">Implemented per the 2026-12-09 note; the older “not ABS” wording comes from the uploaded README, not this repository. <strong>Confirm</strong> if routine ABS challenges should stay silent — one call-site change reverts it.</td>
+          <td class="wrap"><a href="reviews.html">reviews.html (Test sound / toggle titles)</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke E-5</a></td>
+          <td class="status-flag">Flagged — needs your decision</td>
+        </tr>
+        <tr>
+          <td>E19-2</td>
+          <td class="wrap">First scan of a date suppresses chimes for events already resolved when the page opened</td>
+          <td class="wrap">Opening the feed mid-date would otherwise fire the alert cue for every review already decided earlier that day. Design choice: only events still in progress (or new after the first full scan) chime.</td>
+          <td class="wrap">Deliberate, regression-tested (smoke “first scan … suppresses chimes”). <strong>Confirm</strong> if page-open should alert for every historical event on the date.</td>
+          <td class="wrap"><a href="https://github.com/snapquast73-boop/PBP2/blob/main/assets/js/reviews-feed.js" target="_blank" rel="noopener">reviews-feed.js (first-scan gate)</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke E-5</a></td>
+          <td class="status-flag">Flagged — needs your decision</td>
+        </tr>
+        <tr>
+          <td>E19-3</td>
+          <td class="wrap">The brief's literal tracker strings are not present anywhere in this repository's history</td>
+          <td class="wrap"><code>Official payload: reviewType MC · inProgress false · isOverturned false · challengeTeamId 140</code> and <code>Before-review score was not observed for 823088:66:p:MC (page opened after the ruling)</code>: searched with <code>git log --all -S</code> across all branches and in full clones of <code>LIVPBP</code> and <code>LIVPBP2</code> on 2026-12-09 — no match. The underlying payload is real: play 66 of game 823088 carries <code>reviewDetails {reviewType: "MC", inProgress: false, isOverturned: false, challengeTeamId: 140}</code> (official link), and <code>823088:66:p:MC</code> matches <code>PBP2-014</code>; the sentence itself could not be located in any build.</td>
+          <td class="wrap">Left blank/unverified — not reconstructed, not inferred. Both behaviors the brief asked for are implemented anyway (raw payload text is never rendered; the before-review sentence is absent from product text and dropped from persisted legacy logs).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,startTime,endTime,playEvents,reviewDetails,reviewType,isOverturned,inProgress,challengeTeamId" target="_blank" rel="noopener">823088 playByPlay (official)</a> · <a href="https://github.com/snapquast73-boop/PBP2/blob/main/tools/smoke-test.mjs" target="_blank" rel="noopener">smoke E-3</a></td>
+          <td class="status-flag">Flagged — evidence gap</td>
+        </tr>
+        <tr>
+          <td>E19-4</td>
+          <td class="wrap">Lean schedule projection carries every field the feed reads (latency pass E4)</td>
+          <td class="wrap">Fetched 2026-12-09: <code>schedule?sportId=1&amp;date=2026-12-09&amp;hydrate=review&amp;fields=…review,hasChallenges…</code> returns the projected review/challenge counters without <code>probablePitcher</code>, <code>linescore</code> or <code>decisions</code>; the 250 ms feed scan now requests exactly this projection. <code>eventTypes</code> confirms <code>os_ruling_pending_primary</code>/<code>os_ruling_pending_prior</code> publish “Official Scorer Ruling Pending”.</td>
+          <td class="wrap">Verified live 2026-12-09; regression-pinned in smoke (E-4, R5).</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/schedule?sportId=1&amp;date=2026-12-09&amp;hydrate=review&amp;fields=dates,date,totalGames,games,gamePk,gameDate,officialDate,status,abstractGameState,detailedState,statusCode,startTimeTBD,teams,away,home,id,name,abbreviation,review,hasChallenges" target="_blank" rel="noopener">schedule?hydrate=review&amp;fields=…</a> · <a href="https://statsapi.mlb.com/api/v1/eventTypes" target="_blank" rel="noopener">eventTypes</a> · <a href="docs/latency.md">docs/latency.md</a></td>
+          <td class="status-ok">Verified</td>
+        </tr>
+        <tr>
+          <td>E19-5</td>
+          <td class="wrap">Before/after game-state capture reads only published official fields (E6)</td>
+          <td class="wrap">Fetched 2026-12-09: the official play-by-play publishes <code>about.startTime</code>/<code>about.endTime</code>, <code>count.outs</code>, per-pitch <code>playEvents[].count</code> and <code>result.description</code> — exactly the fields the capture copies (blank when a projection omits them). Snapshots are stamped to the second and persist with the entry through refresh.</td>
+          <td class="wrap">Verified against the live official payload 2026-12-09; covered by smoke E-6 (exact official wording, second-precision timestamps) and R7.</td>
+          <td class="wrap"><a href="https://statsapi.mlb.com/api/v1/game/823088/playByPlay?fields=allPlays,atBatIndex,about,startTime,endTime,count,outs,result,description,playEvents" target="_blank" rel="noopener">823088 playByPlay (official)</a> · <a href="audit/efe67108-alert-updates-2026-12-09.md">audit/efe67108-alert-updates-2026-12-09.md</a></td>
+          <td class="status-ok">Verified</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="color:var(--muted);font-size:13px">
+      §20 checks (session <code>arena-efe67108-pbp2</code>, 2026-12-09): <code>npm test</code> → 93 passed, 0 failed ·
+      <code>node tests/run-all.mjs</code> → syntax / link / contract / jsdom-render / props-provenance all PASS ·
+      <code>node tools/restoration-check.mjs</code> → ALL CHECKS PASSED.
+    </p>
 
   </main>
 
