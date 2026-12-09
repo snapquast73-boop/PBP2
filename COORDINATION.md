@@ -30,63 +30,91 @@ literally — all work happens on the Arena branch and is logged here.
 
 ### Completion record — session `arena-197a4d4a` (2026-12-09)
 
-**Delivered (AU-1…AU-10):**
+**Rebase integration log (protocol: never discard another session's work):**
+the final `git pull --rebase` absorbed parallel sessions `arena-90f895b4` /
+`arena-4f4caef0` (PRs #19, #20, #22, #23), which had landed overlapping AU-4…AU-8 work.
+Conflicts in `reviews-feed.js` (8), `reviews.js`, `game.html`, `index.html`,
+`reviews.html`, `restoration-check.mjs`, plus add/add on `scoring-log.js`,
+`scoring-page.js`, `scoring.html`, were resolved by **keeping the landed
+implementations** (raindrop cue + `sound-test-btn`, `mirrorScoringRows` → isolated
+`ScoringLog` with `rows`/`record`/`clear`/`clearedIds`, `scoring.html` with UTC +
+venue-local instants and per-row official source links, `official.js` state capture,
+90-byte `metaData.timeStamp` poll gate, counter-cache-from-slate) **and porting this
+session's unique pieces on top**: hydrated-slate 5 s refresh throttle
+(`SCHEDULE_REFRESH_MS`) with in-place lean-status merge, one-slot chime cooldown queue
+(`SOUND_COOLDOWN_MS = 3500`, mid-cue alerts delayed not dropped), ABS pitch challenges
+chime, `stateBefore`/`stateAfter` beside the landed `eventState`/`gameStateAtEvent`,
+nav links, `audit/line-by-line-review-2026-12-09.md`, flagged `PBP2-014` evidence
+extension + new `PBP2-018`, and the AU regression checks. In `server.mjs` the duplicated
+scoring-store blocks from both sides were collapsed to the landed `data/scoring-log/`
+store + routes (this session's flat-path duplicate and its duplicate SSE channel
+removed; the accidentally-overlapping `broadcastFeedLog`/`sseWrite` block restored
+verbatim from `main`). Duplicate flagged id `PBP2-015` renumbered to `PBP2-018`
+(the parallel session already used 015–017). No other session's code, tests, docs, or
+flagged rows were removed.
+
+**Delivered (AU-1…AU-10, merged tree):**
 
 - **AU-1** — Bloat strings absent from all product files (grep evidence in
-  `audit/line-by-line-review-2026-12-09.md` §4; the legacy `Before-review score was not
-  observed … (page opened after the ruling)` note survives only as the load-time filter at
-  `assets/js/reviews-feed.js:211` that strips it from saved logs so it can never render).
-- **AU-2/AU-3** — already on main by parallel sessions (`about.startTime/endTime` event
-  times; `newestEventFirst` ordering; `lastSeen` excluded from the repaint signature);
-  re-verified this session against official `playByPlay`.
-- **AU-4** — 250 ms scan / 125 ms sweep cadence kept; `sweep()` merges lean `slateStatus`
-  snapshots into the hydrated slate in place; full hydrate throttled to 5 s
-  (`SCHEDULE_REFRESH_MS`); review-priority fetch ordering.
-- **AU-5** — ~3 s raindrop chime (`playChime`: 6 plinks + 3-note bloom), toggle persisted,
-  `🔔 Test Sound` button (plays even when the toggle is off), chime for every alerted event
-  including ABS pitch challenges, one-slot cooldown queue so in-window alerts are delayed,
-  not dropped.
-- **AU-6** — `stateBefore`/`stateAfter` built only from official play fields (score, count,
-  outs, pitcher, batter, inning); the event half is stamped with the official `endTime`, the
-  resolution half honestly labels `observedAt`; rendered as "State at event:" / "After
-  ruling:" lines.
-- **AU-7** — `assets/js/scoring-log.js` (isolated `mlbp.scoringlog.<date>` persistence +
-  optional `/api/scoring-log`), `scoring.html` + `assets/js/scoring-page.js`,
-  `server.mjs` GET/POST `/api/scoring-log` + SSE stream + `/scoring` alias. Dual-write from
-  the feed is append-by-id in try/catch; clears respect `clearedIds`; no code path from the
-  scoring log touches the chime/alert feed log (smoke-checked).
-- **AU-8** — `audit/line-by-line-review-2026-12-09.md` (sources S1–S8 with official URLs,
-  line-by-line results, negative bloat search, AU status). Irregularities published:
-  PBP2-014 evidence extended with official `feed/live/timestamps` + `diffPatch` timecodes
-  (`20260910_224035` = official publication instant of play 66's MC reviewDetails), new
-  **PBP2-015** (verified official `diffPatch` delta feed, not wired — latency follow-up).
-- **AU-9** — `index.html`, `game.html`, `reviews.html`, `scoring.html`, `flagged.html`
-  cross-link Scoreboard / Replay Feed / Scoring Log / Flagged in header and footer.
+  `audit/line-by-line-review-2026-12-09.md` §4). The legacy
+  `Before-review score was not observed … (page opened after the ruling)` note exists in
+  code only as the load-time filter (`assets/js/reviews-feed.js`) that strips it from
+  saved logs so it can never render; `assets/js/reviews.js` never creates it.
+- **AU-2/AU-3** — official `about.startTime`/`endTime` event times (`eventTimeIso`,
+  `Official.clockText` UTC + venue-local), `newestEventFirst` ordering, retrieval time
+  excluded from the repaint signature.
+- **AU-4** — 250 ms scan / 125 ms sweep; hydrated schedule refresh throttled to 5 s with
+  lean `slateStatus` merged in place; review-priority fetch ordering; official
+  manager-challenge counters ride the slate; landed `metaData.timeStamp` 90-byte poll
+  gate (PBP2-016); `MLB.gameDiffPatch`/`gameTimeStamp` helpers exposed; official
+  `diffPatch` delta transport flagged as PBP2-018.
+- **AU-5** — landed ~2.6 s WebAudio raindrop cue + `sound-test-btn` (status-line
+  report, toggle-independent) + this session's one-slot cooldown queue so alerts inside
+  the window are delayed, never dropped; chime for **every** alerted event including
+  ABS pitch challenges; toggle persisted with audition on enable.
+- **AU-6** — landed `eventState`/`gameState`/`gameStateAtEvent` + `stateBefore`/
+  `stateAfter`, built only from official payload fields; event half stamped with the
+  official `endTime`, resolution half honestly labels `observedAt`; rendered as
+  state lines on rows (`R7`).
+- **AU-7** — landed isolated stack: `assets/js/scoring-log.js`
+  (`mlbp.scoringlog.<date>`, `rows`/`record`/`clear` with `clearedIds`, CSV/JSON
+  export), `scoring.html` + `assets/js/scoring-page.js`, `server.mjs`
+  `data/scoring-log/` store + `/api/scoring-log` GET/POST + SSE (own channel) +
+  `/scoring` alias; feed mirrors via `mirrorScoringRows` in try/catch; no path from the
+  scoring log touches the chime or the alert feed log (smoke-checked ×2 + `R8`).
+- **AU-8** — `audit/line-by-line-review-2026-12-09.md` (official sources S1–S8 with
+  URLs, line-by-line results incl. the integration note, negative bloat search, AU
+  status). Flagged: `PBP2-014` evidence extended with official
+  `feed/live/timestamps` + `diffPatch` timecodes (`20260910_224035` = official
+  publication instant of play 66's MC reviewDetails), new `PBP2-018` (diffPatch
+  transport follow-up), alongside the parallel session's `PBP2-015`…`017`.
+- **AU-9** — `index.html`, `game.html`, `reviews.html`, `scoring.html`,
+  `findings.html`, `flagged.html` cross-link Scoreboard / Replay Feed / Scoring Log /
+  Findings / Flagged in header and footer.
 - **AU-10** — regression checks added (throttle, state capture, scoring-log isolation,
-  scoring.html render, Test Sound, cooldown queue, ABS-chime update); test manifests
-  extended (`contract-check` last-script regex, `restoration-check` routes +
-  `/api/scoring-log` round-trip, `pages-delivery` seed, jsdom scoring block).
+  scoring.html render, Test sound, cooldown queue, ABS-chime); test manifests extended
+  (`contract-check` last-script regex incl. `scoring-page.js`, `restoration-check`
+  `/scoring.html` + `/scoring` + `/api/scoring-log` round-trip with the landed `rows`
+  schema, `pages-delivery` seed incl. `scoring.html`, jsdom scoring block).
 
-**Verification (all run on the final tree before the PR):**
+**Verification (final merged tree, run before the PR):**
 
 | Gate | Result |
 |---|---|
-| `npm test` (smoke + jsdom suite) | **77 passed, 0 failed** |
-| `node tests/run-all.mjs` | PASS — syntax, link-check, contract-check, jsdom-render, props-provenance |
-| `node tools/restoration-check.mjs` | ALL CHECKS PASSED (incl. `/scoring.html`, `/scoring`, `POST+GET /api/scoring-log` round-trip, `/.git/HEAD` → 403) |
-| `node tests/link-check.mjs` | OK — 71 local references |
-| `node tests/contract-check.mjs` | OK — 26 name/id bindings across 6 pages |
+| `npm test` (smoke + jsdom suite, both sessions' checks) | **92 passed, 0 failed** |
+| `node tests/run-all.mjs` | PASS — syntax, link-check (118 refs), contract-check (7 pages), jsdom-render, props-provenance |
+| `node tools/restoration-check.mjs` | ALL CHECKS PASSED (incl. `/scoring.html`, `/findings.html`, `/scoring`, `POST+GET /api/scoring-log` round-trip, `/.git/HEAD` → 403) |
 | Official endpoints fetched this session | `eventTypes` (S1), `playByPlay` 823088 (S2/S5), `feed/live/timestamps` (S3), `feed/live/diffPatch` (S4) — URLs in the audit doc |
 
 **Irregularities flagged (published on `flagged.html`, none block merge):**
-PBP2-014 (review timestamp absent — extended evidence), PBP2-015 (diffPatch not wired),
-plus carried PBP2-001…013 unchanged.
+`PBP2-014` (review timestamp absent — extended evidence), `PBP2-018` (diffPatch
+transport follow-up), carried `PBP2-001`…`013` and the parallel session's
+`PBP2-015`…`017` unchanged.
 
 **Deviations:** F-001 branch-policy deviation as stated in the claim (all work on
 `arena/197a4d4a-pbp2`).
 
 **Integration:** PR + merge + GitHub Pages confirmation recorded below after landing.
-
 
 ---
 
