@@ -238,6 +238,32 @@
     return word + ' ' + inning;
   }
 
+  /* MLB's play-by-play exposes event timestamps on playEvents and plate-
+   * appearance timestamps on about. Prefer the reviewed event's official
+   * startTime; play-level records use the official endTime. Never substitute
+   * the browser's retrieval/last-seen time when an API timestamp is absent. */
+  function officialEventTime(play, playIndex) {
+    if (!play) return null;
+    var events = play.playEvents || [];
+    if (playIndex !== null && playIndex !== undefined && events[playIndex]) {
+      var event = events[playIndex];
+      return event.startTime || event.endTime || null;
+    }
+    var about = play.about || {};
+    return about.endTime || about.startTime || null;
+  }
+
+  function officialEventTimeLabel(play, playIndex) {
+    if (!play) return '';
+    var events = play.playEvents || [];
+    if (playIndex !== null && playIndex !== undefined && events[playIndex]) {
+      var event = events[playIndex];
+      return event.startTime ? 'Event' : (event.endTime ? 'Event end' : '');
+    }
+    var about = play.about || {};
+    return about.endTime ? 'Play end' : (about.startTime ? 'Play start' : '');
+  }
+
   function challengerLabel(side, teams, gamePk) {
     if (side === 'away' || side === 'home') {
       var team = teams && teams[side];
@@ -332,6 +358,8 @@
           gamePk: gamePk,
           atBatIndex: atBatIndex,
           playIndex: playIndex,
+          eventTime: officialEventTime(play, playIndex),
+          eventTimeLabel: officialEventTimeLabel(play, playIndex),
           code: code,
           family: info.family,
           typeLabel: info.typeLabel,
@@ -341,9 +369,6 @@
           inning: inning,
           halfInning: halfInning,
           inningLabel: halfInningLabel(play),
-          /* MLB event time when present; never substitute polling/observation time. */
-          eventTime: (playIndex !== null && events[playIndex] &&
-            (events[playIndex].startTime || events[playIndex].endTime)) || about.startTime || null,
           eventIndex: eventIndex,
           battingSide: battingSide,
           batter: {
@@ -397,6 +422,8 @@
             gamePk: gamePk,
             atBatIndex: atBatIndex,
             playIndex: null,
+            eventTime: officialEventTime(play, null),
+            eventTimeLabel: officialEventTimeLabel(play, null),
             code: '',
             family: 'unknown',
             typeLabel: 'Review (type not in payload)',
@@ -457,6 +484,8 @@
         id: (meta && meta.gamePk) + ':' + about.atBatIndex + ':pending',
         gamePk: meta && meta.gamePk,
         atBatIndex: Number(about.atBatIndex),
+        eventTime: officialEventTime(play, null),
+        eventTimeLabel: officialEventTimeLabel(play, null),
         inningLabel: halfInningLabel(play),
         eventType: res.eventType,
         description: res.description || '',
@@ -496,6 +525,8 @@
       isHit: isHitEvent(res.eventType),
       errors: errors,
       inningLabel: halfInningLabel(play),
+      eventTime: officialEventTime(play, null),
+      eventTimeLabel: officialEventTimeLabel(play, null),
       batter: (play.matchup && play.matchup.batter && play.matchup.batter.fullName) || '',
     };
   }
@@ -537,6 +568,8 @@
           atBatIndex: after.atBatIndex,
           inningLabel: after.inningLabel,
           batter: after.batter,
+          eventTime: after.eventTime || null,
+          eventTimeLabel: after.eventTimeLabel || '',
           from: before,
           to: after,
           scoreAfter: { away: after.awayScore, home: after.homeScore },
